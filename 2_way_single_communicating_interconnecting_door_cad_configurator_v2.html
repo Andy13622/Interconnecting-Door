@@ -1,0 +1,2578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PARAMETRIC CAD V2 — DOOR TYPE 21 (Interconnecting Doors - 2No. Leaf)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background-color: #0b1120;
+      color: #e2e8f0;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+    }
+    .mono { font-family: var(--font-mono); }
+
+    /* Custom precision range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #0095ff;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(0, 149, 255, 0.6);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Print sheet clean output */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        overflow: visible !important;
+        height: auto !important;
+      }
+      #topbar, #sidebar, #viewport3dWrapper, #inlineDimEditor, #toastBox, #canvasControlsOverlay {
+        display: none !important;
+      }
+      #workspace {
+        display: block !important;
+        height: auto !important;
+      }
+      #viewport2dWrapper {
+        width: 100% !important;
+        height: 100vh !important;
+        display: block !important;
+      }
+      #cadCanvas {
+        width: 100% !important;
+        height: 100% !important;
+      }
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen bg-slate-950 text-slate-100">
+
+  <!-- TOP CAD RIBBON BAR -->
+  <header id="topbar" class="h-12 bg-slate-900 border-b border-slate-800 px-3 flex items-center justify-between gap-2 shrink-0 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-7 h-7 rounded-md bg-sky-500/20 border border-sky-400/50 flex items-center justify-center text-sky-400 font-bold mono text-xs shrink-0">
+        V2
+      </div>
+      <div class="truncate">
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-xs sm:text-sm tracking-tight text-white truncate">DOOR TYPE 21</span>
+          <span class="hidden md:inline-block text-[11px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 mono">INTERCONNECTING DOORS - 2No. LEAF</span>
+        </div>
+        <p class="text-[10px] text-slate-400 truncate hidden sm:block">FD30S / PAS24 / 37 dB Rw • 1010×2110 Structural Opening • 926×2040 Door Leaf • Units: 1:1 mm</p>
+      </div>
+    </div>
+
+    <!-- VIEW MODE & SWING ANIMATION CONTROLS -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div class="flex bg-slate-950 p-0.5 rounded-lg border border-slate-800 text-[11px] font-medium">
+        <button id="btnModeSplit" onclick="setLayoutMode('split')" class="px-2.5 py-1 rounded-md bg-sky-600 text-white shadow transition">Split 2D+3D</button>
+        <button id="btnMode2D" onclick="setLayoutMode('2d')" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition">2D Sheet</button>
+        <button id="btnMode3D" onclick="setLayoutMode('3d')" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition">3D Model</button>
+      </div>
+
+      <button id="btnAnimateSwing" onclick="toggleSwingAnimation()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-medium transition">
+        <span id="animDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span class="hidden sm:inline" id="animLabel">Animate Swing</span>
+        <span class="sm:hidden">Swing</span>
+      </button>
+
+      <div class="h-5 w-px bg-slate-800 hidden md:block"></div>
+
+      <button onclick="exportDXF()" title="Download 1:1 Millimeter AutoCAD DXF" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span>DXF <span class="hidden lg:inline">(1:1 mm)</span></span>
+      </button>
+
+      <button onclick="exportPNG()" title="Save High-Res PNG Sheet" class="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition items-center gap-1">
+        <span>PNG</span>
+      </button>
+
+      <button onclick="printSheet()" title="Print or Save PDF Sheet" class="hidden md:flex px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition items-center gap-1">
+        <span>Print / PDF</span>
+      </button>
+
+      <button onclick="toggleSidebarMobile()" id="btnSidebarToggle" class="lg:hidden px-2 py-1.5 rounded-lg bg-slate-800 text-slate-200 border border-slate-700 text-xs">
+        Params
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div id="workspace" class="flex-1 flex overflow-hidden relative">
+
+    <!-- LEFT PARAMETRIC INSPECTOR PANEL -->
+    <aside id="sidebar" class="w-80 bg-slate-900/95 border-r border-slate-800 flex flex-col shrink-0 z-10 overflow-y-auto absolute lg:static inset-y-0 left-0 transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div class="p-3.5 space-y-4">
+
+        <!-- Handing & Hardware Configuration -->
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-400">1. Handing & Sheet Theme</span>
+            <span id="badgeDetailCode" class="mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">DETAIL 1B</span>
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Jamb Handing Configuration</label>
+            <select id="ctrl_handingMode" onchange="updateParam('handingMode', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none">
+              <option value="1B">1B: Jamb Hinge / Hinge (Same-Side Hinges)</option>
+              <option value="1C">1C: Jamb Hinge / Strike (Opposite-Side Hinges)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Door & Frame Finish</label>
+              <select id="ctrl_finishPreset" onchange="updateParam('finishPreset', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none">
+                <option value="white">Primed White MDF</option>
+                <option value="oak">Hardwood Oak</option>
+                <option value="walnut">Walnut Timber</option>
+                <option value="charcoal">Brushed Charcoal</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">2D Sheet Theme</label>
+              <select id="ctrl_viewTheme" onchange="updateParam('viewTheme', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none">
+                <option value="white">Architectural White</option>
+                <option value="blueprint">Blueprint Navy</option>
+                <option value="cream">Drafting Cream</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Structural Opening & Door Leaf Dimensions -->
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-400">2. Structural & Leaf Size (mm)</span>
+            <button onclick="resetDefaults()" class="text-[10px] text-slate-400 hover:text-sky-400 underline">Reset 1010×2110</button>
+          </div>
+
+          <div id="primaryDimControls" class="space-y-3"></div>
+        </div>
+
+        <!-- Hardwood Frame, Architrave & Leaf Profile -->
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3 space-y-3">
+          <span class="block text-[11px] font-semibold uppercase tracking-wider text-sky-400">3. Frame, Architrave & Core (mm)</span>
+          <div id="frameDimControls" class="space-y-3"></div>
+        </div>
+
+        <!-- Live Door Swing Kinematics -->
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">4. Dual Leaf Kinematics</span>
+            <div class="flex gap-1">
+              <button onclick="setQuickAngles(0,0)" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">0°</button>
+              <button onclick="setQuickAngles(45,45)" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">45°</button>
+              <button onclick="setQuickAngles(90,90)" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">90°</button>
+            </div>
+          </div>
+          <div id="swingControls" class="space-y-3"></div>
+        </div>
+
+        <!-- 2D CAD Sheet Layer Toggles -->
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3 space-y-2">
+          <span class="block text-[11px] font-semibold uppercase tracking-wider text-sky-400">5. 2D CAD Sheet Layers</span>
+          <div class="grid grid-cols-1 gap-1.5 text-xs">
+            <label class="flex items-center justify-between p-1.5 rounded bg-slate-900/70 hover:bg-slate-900 cursor-pointer">
+              <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-sky-400"></span>A-ANNO-DIMS (Dimensions)</span>
+              <input type="checkbox" checked onchange="toggleLayer('dims', this.checked)" class="accent-sky-500 rounded">
+            </label>
+            <label class="flex items-center justify-between p-1.5 rounded bg-slate-900/70 hover:bg-slate-900 cursor-pointer">
+              <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-400"></span>A-DOOR-SWNG (Swing Lines)</span>
+              <input type="checkbox" checked onchange="toggleLayer('swings', this.checked)" class="accent-sky-500 rounded">
+            </label>
+            <label class="flex items-center justify-between p-1.5 rounded bg-slate-900/70 hover:bg-slate-900 cursor-pointer">
+              <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>A-WALL-SECT (Wall Hatch)</span>
+              <input type="checkbox" checked onchange="toggleLayer('hatch', this.checked)" class="accent-sky-500 rounded">
+            </label>
+            <label class="flex items-center justify-between p-1.5 rounded bg-slate-900/70 hover:bg-slate-900 cursor-pointer">
+              <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-rose-400"></span>A-ANNO-CL (Centerlines)</span>
+              <input type="checkbox" checked onchange="toggleLayer('centerlines', this.checked)" class="accent-sky-500 rounded">
+            </label>
+            <label class="flex items-center justify-between p-1.5 rounded bg-slate-900/70 hover:bg-slate-900 cursor-pointer">
+              <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-purple-400"></span>A-ANNO-NOTE (Callouts & Lock)</span>
+              <input type="checkbox" checked onchange="toggleLayer('callouts', this.checked)" class="accent-sky-500 rounded">
+            </label>
+          </div>
+        </div>
+
+        <!-- Computed Engineering Schedule Summary -->
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-xl p-3 space-y-1.5 text-[11px] mono">
+          <div class="text-slate-400 font-semibold uppercase tracking-wider font-sans mb-1">Door Type 21 Cut-List (1:1 mm)</div>
+          <div class="flex justify-between"><span class="text-slate-400">Structural Opening:</span><span id="stat_rough" class="text-sky-300 font-semibold">—</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Clear Frame Opening:</span><span id="stat_clear" class="text-white font-semibold">—</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Door Leaf Size (Ea. ×2):</span><span id="stat_leaf" class="text-emerald-300 font-semibold">—</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Partition Wall Depth:</span><span id="stat_depth" class="text-amber-300 font-semibold">—</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Center Stop Separation:</span><span id="stat_gap" class="text-slate-200 font-semibold">—</span></div>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- CENTER / RIGHT VIEWPORTS CONTAINER -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative bg-slate-950">
+
+      <!-- 2D ORTHOGRAPHIC ARCHITECTURAL CAD SHEET -->
+      <section id="viewport2dWrapper" class="relative flex-1 h-full overflow-hidden border-b md:border-b-0 md:border-r border-slate-800">
+        <canvas id="cadCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+        <!-- 2D Sheet Floating HUD Controls -->
+        <div id="canvasControlsOverlay" class="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+          <div class="pointer-events-auto flex items-center gap-1.5 bg-slate-900/90 backdrop-blur border border-slate-700/80 rounded-lg px-2.5 py-1 text-[11px] shadow-lg">
+            <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+            <span class="font-semibold text-slate-200">2D ORTHOGRAPHIC SHEET (V2)</span>
+            <span class="text-slate-400 hidden sm:inline">• Click any dimension label to edit 1:1 mm</span>
+          </div>
+
+          <div class="pointer-events-auto flex items-center gap-1 bg-slate-900/90 backdrop-blur border border-slate-700/80 rounded-lg p-1 shadow-lg">
+            <button onclick="zoom2D(1.18)" title="Zoom In" class="w-7 h-7 rounded hover:bg-slate-800 text-slate-200 font-bold text-sm flex items-center justify-center">+</button>
+            <button onclick="zoom2D(1/1.18)" title="Zoom Out" class="w-7 h-7 rounded hover:bg-slate-800 text-slate-200 font-bold text-sm flex items-center justify-center">−</button>
+            <button onclick="resetView2D()" title="Fit Sheet to View" class="px-2 h-7 rounded hover:bg-slate-800 text-sky-400 font-medium text-[11px] mono">FIT</button>
+          </div>
+        </div>
+
+        <!-- Inline Dimension Popover Editor -->
+        <div id="inlineDimEditor" class="hidden absolute z-30 bg-slate-900 border-2 border-sky-400 rounded-xl p-2.5 shadow-2xl w-56">
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="inlineDimTitle" class="text-[11px] font-semibold text-sky-300 uppercase tracking-wide">Edit Dimension</span>
+            <button onclick="closeInlineEditor()" class="text-slate-400 hover:text-white text-xs px-1">✕</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="inlineDimInput" type="number" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-sm mono text-white focus:border-sky-400 focus:outline-none" />
+            <span class="text-xs mono text-slate-400">mm</span>
+            <button onclick="commitInlineEditor()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">OK</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3D SOLID PARAMETRIC VIEWPORT (THREE.JS) -->
+      <section id="viewport3dWrapper" class="relative flex-1 h-full overflow-hidden bg-slate-900">
+        <div id="threeContainer" class="w-full h-full"></div>
+
+        <!-- 3D Viewport HUD -->
+        <div class="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+          <div class="pointer-events-auto flex items-center gap-2 bg-slate-900/90 backdrop-blur border border-slate-700/80 rounded-lg px-2.5 py-1 text-[11px] shadow-lg">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span class="font-semibold text-slate-200">3D SOLID ASSEMBLY</span>
+            <span class="text-slate-400 hidden sm:inline">• Drag: Orbit | Scroll: Zoom | Right-Drag: Pan</span>
+          </div>
+
+          <div class="pointer-events-auto flex items-center gap-1 bg-slate-900/90 backdrop-blur border border-slate-700/80 rounded-lg p-1 shadow-lg text-[11px]">
+            <button onclick="setCameraPreset('iso')" class="px-2 py-1 rounded hover:bg-slate-800 text-slate-200 font-medium">ISO</button>
+            <button onclick="setCameraPreset('top')" class="px-2 py-1 rounded hover:bg-slate-800 text-slate-200 font-medium">TOP</button>
+            <button onclick="setCameraPreset('unitA')" class="px-2 py-1 rounded hover:bg-slate-800 text-sky-300 font-medium">UNIT A</button>
+            <button onclick="setCameraPreset('unitB')" class="px-2 py-1 rounded hover:bg-slate-800 text-amber-300 font-medium">UNIT B</button>
+          </div>
+        </div>
+
+        <!-- 3D Unit Room Legend Pill -->
+        <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between pointer-events-none text-[11px]">
+          <div class="bg-slate-900/85 backdrop-blur border border-slate-800 rounded-lg px-2.5 py-1 text-slate-300 mono">
+            <span class="text-sky-400 font-semibold">UNIT A</span> ⇄ <span class="text-amber-400 font-semibold">UNIT B</span> Interconnecting Threshold
+          </div>
+          <button onclick="toggleWallCutaway()" id="btnWallCutaway" class="pointer-events-auto bg-slate-900/90 hover:bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-slate-200 font-medium shadow">
+            Wall Cutaway: ON
+          </button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 pointer-events-none opacity-0 transition-opacity duration-200 bg-slate-900 border border-sky-500/50 text-white px-3.5 py-2 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+    <span id="toastText">Exported DXF</span>
+  </div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. SINGLE SOURCE OF TRUTH PARAMETRIC STATE & DERIVED GEOMETRY ENGINE (1:1 mm)
+ *    Updated in V2 to exact DOOR TYPE 21 specifications:
+ *    - 1010 STRUCTURAL OPENING WIDTH
+ *    - 2110 STRUCTURAL OPENING HEIGHT
+ *    - 926 DOOR LEAF WIDTH
+ *    - 2040 DOOR LEAF HEIGHT
+ *    - 88x18 PRIMED MDF ARCHITRAVE
+ *    - 202mm PARTITION WALL THICKNESS
+ * ============================================================================
+ */
+const DEFAULT_PARAMS = {
+  structuralWidth: 1010,  // 1010 STRUCTURAL OPENING WIDTH (mm)
+  structuralHeight: 2110, // 2110 STRUCTURAL OPENING HEIGHT (mm)
+  leafWidth: 926,         // 926 DOOR LEAF WIDTH (mm)
+  leafHeight: 2040,       // 2040 DOOR LEAF HEIGHT (mm)
+  wallThickness: 202,     // TYPICALLY 202mm WALL THICKNESS (mm)
+  frameFace: 88,          // 88x18 PRIMED MDF ARCHITRAVE width (mm)
+  frameRabbet: 54,        // Double rabbet pocket depth per door leaf (mm)
+  stopWidth: 38,          // Center acoustic/fire separation stop width (mm)
+  leafThickness: 44,      // FD30S Solid core door leaf thickness (mm)
+  swingAngleA: 45,        // Unit A door opening angle (degrees)
+  swingAngleB: 45,        // Unit B door opening angle (degrees)
+  handingMode: '1B',      // '1B' = Jamb Hinge/Hinge | '1C' = Jamb Hinge/Strike
+  finishPreset: 'white',  // 'white' | 'oak' | 'walnut' | 'charcoal'
+  viewTheme: 'white',     // Default to clean Architectural White CAD sheet matching reference
+  wallCutaway: true
+};
+
+const state = {
+  params: { ...DEFAULT_PARAMS },
+  layers: {
+    dims: true,
+    swings: true,
+    hatch: true,
+    centerlines: true,
+    callouts: true
+  },
+  layoutMode: 'split', // 'split' | '2d' | '3d'
+  animating: false,
+  animPhase: 0,
+  // 2D Pan/Zoom Camera
+  cam2D: {
+    x: 0,
+    y: 0,
+    scale: 0.22,
+    initialized: false
+  },
+  // Interactive clickable dimension pills stored during 2D render
+  dimHitBoxes: [],
+  activeInlineParam: null
+};
+
+const PARAM_DEFS = [
+  { key: 'structuralWidth',  label: 'Structural Opening Width',  min: 800,  max: 1400, step: 1, group: 'primary' },
+  { key: 'structuralHeight', label: 'Structural Opening Height', min: 1950, max: 2600, step: 1, group: 'primary' },
+  { key: 'leafWidth',        label: 'Door Leaf Width',           min: 700,  max: 1300, step: 1, group: 'primary' },
+  { key: 'leafHeight',       label: 'Door Leaf Height',          min: 1850, max: 2500, step: 1, group: 'primary' },
+  { key: 'wallThickness',    label: 'Partition Wall Thickness',  min: 120,  max: 320,  step: 1, group: 'frame' },
+  { key: 'frameFace',        label: 'Architrave Width (MDF)',    min: 40,   max: 110,  step: 1, group: 'frame' },
+  { key: 'frameRabbet',      label: 'Rabbet Pocket Depth',       min: 44,   max: 75,   step: 1, group: 'frame' },
+  { key: 'stopWidth',        label: 'Center Stop Width',         min: 25,   max: 65,   step: 1, group: 'frame' },
+  { key: 'leafThickness',    label: 'Door Leaf Thickness',       min: 35,   max: 58,   step: 1, group: 'frame' },
+  { key: 'swingAngleA',      label: 'Unit A Leaf Angle (°)',     min: 0,    max: 110,  step: 1, group: 'swing', unit: '°' },
+  { key: 'swingAngleB',      label: 'Unit B Leaf Angle (°)',     min: 0,    max: 110,  step: 1, group: 'swing', unit: '°' }
+];
+
+/**
+ * Computes exact 1:1 millimeter derived architectural coordinates & dimensions
+ * shared identically by 2D Canvas, 3D Three.js, and AutoCAD DXF export.
+ * Exact V2 relationships:
+ * - structuralWidth = 1010 mm (outer rough structural opening)
+ * - structuralHeight = 2110 mm (FFL to top of rough structural opening)
+ * - leafWidth = 926 mm, leafHeight = 2040 mm
+ * - 3 mm perimeter clearance around leaf -> clear frame opening = 932 mm × 2051 mm (with 8 mm floor undercut)
+ * - Frame jamb thickness = (1010 - 932) / 2 = 39 mm (including 7 mm structural shim + 32 mm hardwood jamb)
+ * - Header thickness = 2110 - 2051 = 59 mm (including 10 mm top shim + 49 mm hardwood head)
+ */
+function computeGeometry(p) {
+  const perimeterGap = 3;        // Standard 3mm hinge & lock perimeter clearance
+  const undercut = 8;            // Bottom floor undercut clearance above FFL (8mm)
+  const casingReturn = 18;       // 88x18mm primed MDF architrave thickness
+
+  // Clear frame opening directly derived from Door Leaf Width & Height + clearances
+  const clearW = p.leafWidth + perimeterGap * 2;             // 926 + 6 = 932 mm
+  const clearH = p.leafHeight + perimeterGap + undercut;     // 2040 + 3 + 8 = 2051 mm
+
+  // Structural opening (1010 x 2110 mm)
+  const roughW = Math.max(p.structuralWidth, clearW + 30);
+  const roughH = Math.max(p.structuralHeight, clearH + 20);
+
+  // Structural shim gap & solid hardwood frame section
+  const shimSide = 7;
+  const shimHead = 10;
+  const jambDepth = Math.max(12, (roughW - clearW) / 2 - shimSide); // (1010 - 932)/2 - 7 = 32 mm
+  const headDepth = Math.max(16, (roughH - clearH) - shimHead);     // (2110 - 2051) - 10 = 49 mm
+  const frameOuterW = clearW + jambDepth * 2;
+  const frameOuterH = clearH + headDepth;
+
+  // Overall wall thickness (typically 202 mm)
+  const minFrameDepth = p.frameRabbet * 2 + p.stopWidth;
+  const effectiveWallDepth = Math.max(p.wallThickness, minFrameDepth);
+  const halfWall = effectiveWallDepth / 2;
+
+  const leafW = p.leafWidth;
+  const leafH = p.leafHeight;
+  const leafT = p.leafThickness;
+
+  // Center acoustic/fire stop spans [-stopWidth/2, +stopWidth/2] along Z
+  const halfStop = p.stopWidth / 2;
+  const rabbetDepthA = halfWall - halfStop;
+  const rabbetDepthB = halfWall - halfStop;
+
+  // Hinge pivot coordinates in Plan View (X across opening, Z through wall):
+  // Unit A (Primary Room, +Z) hinges on Right Jamb (+clearW/2) matching the elevation swing apex (>) pointing right
+  const hingeAX = +clearW / 2 - perimeterGap;
+  const hingeAZ = halfStop + leafT / 2 + 2;
+
+  // Unit B (Adjacent Room, -Z):
+  // Mode 1B (Jamb Hinge/Hinge): Hinged on SAME Right Jamb (+clearW/2), swings into -Z (Unit B)
+  // Mode 1C (Jamb Hinge/Strike): Hinged on OPPOSITE Left Jamb (-clearW/2), swings into -Z (Unit B)
+  const isSameSideHinge = (p.handingMode === '1B');
+  const hingeBX = isSameSideHinge
+    ? (+clearW / 2 - perimeterGap)
+    : (-clearW / 2 + perimeterGap);
+  const hingeBZ = -(halfStop + leafT / 2 + 2);
+
+  return {
+    perimeterGap,
+    undercut,
+    casingReturn,
+    shimSide,
+    shimHead,
+    jambDepth,
+    headDepth,
+    effectiveWallDepth,
+    halfWall,
+    clearW,
+    clearH,
+    frameOuterW,
+    frameOuterH,
+    roughW,
+    roughH,
+    leafW,
+    leafH,
+    leafT,
+    halfStop,
+    stopWidth: p.stopWidth,
+    rabbetDepthA,
+    rabbetDepthB,
+    isSameSideHinge,
+    hingeAX,
+    hingeAZ,
+    hingeBX,
+    hingeBZ,
+    swingRadA: (p.swingAngleA * Math.PI) / 180,
+    swingRadB: (p.swingAngleB * Math.PI) / 180
+  };
+}
+
+/**
+ * ============================================================================
+ * 2. UI CONTROLS INITIALIZATION & BINDING
+ * ============================================================================
+ */
+function buildInspectorUI() {
+  const containers = {
+    primary: document.getElementById('primaryDimControls'),
+    frame: document.getElementById('frameDimControls'),
+    swing: document.getElementById('swingControls')
+  };
+
+  PARAM_DEFS.forEach(def => {
+    const unit = def.unit || 'mm';
+    const val = state.params[def.key];
+    const row = document.createElement('div');
+    row.className = 'space-y-1';
+    row.innerHTML = `
+      <div class="flex items-center justify-between text-xs">
+        <label for="slider_${def.key}" class="text-slate-300 font-medium">${def.label}</label>
+        <div class="flex items-center gap-1">
+          <input id="num_${def.key}" type="number" min="${def.min}" max="${def.max}" step="${def.step}" value="${val}"
+            class="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right mono text-xs text-sky-300 focus:border-sky-400 focus:outline-none" />
+          <span class="text-[10px] mono text-slate-500 w-4">${unit}</span>
+        </div>
+      </div>
+      <input id="slider_${def.key}" type="range" min="${def.min}" max="${def.max}" step="${def.step}" value="${val}" />
+    `;
+    containers[def.group].appendChild(row);
+
+    const slider = row.querySelector(`#slider_${def.key}`);
+    const numInput = row.querySelector(`#num_${def.key}`);
+
+    slider.addEventListener('input', e => {
+      updateParam(def.key, parseFloat(e.target.value));
+    });
+    numInput.addEventListener('change', e => {
+      let v = parseFloat(e.target.value);
+      if (isNaN(v)) v = state.params[def.key];
+      v = Math.max(def.min, Math.min(def.max, v));
+      updateParam(def.key, v);
+    });
+  });
+}
+
+function syncInspectorUI() {
+  PARAM_DEFS.forEach(def => {
+    const s = document.getElementById(`slider_${def.key}`);
+    const n = document.getElementById(`num_${def.key}`);
+    if (s) s.value = state.params[def.key];
+    if (n) n.value = Math.round(state.params[def.key] * 10) / 10;
+  });
+  document.getElementById('ctrl_handingMode').value = state.params.handingMode;
+  document.getElementById('ctrl_finishPreset').value = state.params.finishPreset;
+  document.getElementById('ctrl_viewTheme').value = state.params.viewTheme;
+
+  const badge = document.getElementById('badgeDetailCode');
+  badge.textContent = `DETAIL ${state.params.handingMode}`;
+
+  // Update computed cut-list schedule
+  const g = computeGeometry(state.params);
+  document.getElementById('stat_rough').textContent = `${g.roughW} × ${g.roughH} mm`;
+  document.getElementById('stat_clear').textContent = `${g.clearW} × ${g.clearH} mm`;
+  document.getElementById('stat_leaf').textContent = `${g.leafW} × ${g.leafH} × ${g.leafT} mm`;
+  document.getElementById('stat_depth').textContent = `${g.effectiveWallDepth} mm`;
+  document.getElementById('stat_gap').textContent = `${state.params.stopWidth} mm Hardwood Stop`;
+}
+
+function updateParam(key, value) {
+  state.params[key] = value;
+
+  // Keep structural opening and leaf dimensions physically consistent
+  if (key === 'structuralWidth') {
+    const maxLeafW = value - 36;
+    if (state.params.leafWidth > maxLeafW) state.params.leafWidth = Math.max(700, maxLeafW);
+  } else if (key === 'leafWidth') {
+    const minStructW = value + 36;
+    if (state.params.structuralWidth < minStructW) state.params.structuralWidth = minStructW;
+  } else if (key === 'structuralHeight') {
+    const maxLeafH = value - 31;
+    if (state.params.leafHeight > maxLeafH) state.params.leafHeight = Math.max(1850, maxLeafH);
+  } else if (key === 'leafHeight') {
+    const minStructH = value + 31;
+    if (state.params.structuralHeight < minStructH) state.params.structuralHeight = minStructH;
+  } else if (key === 'frameRabbet' || key === 'stopWidth') {
+    const minWall = state.params.frameRabbet * 2 + state.params.stopWidth;
+    if (state.params.wallThickness < minWall) {
+      state.params.wallThickness = minWall;
+    }
+  } else if (key === 'wallThickness') {
+    const maxRabbet = Math.floor((state.params.wallThickness - state.params.stopWidth) / 2);
+    if (maxRabbet >= 44 && state.params.frameRabbet > maxRabbet) {
+      state.params.frameRabbet = maxRabbet;
+    }
+  }
+
+  syncInspectorUI();
+  draw2DSheet();
+  rebuild3DAssembly();
+}
+
+function resetDefaults() {
+  state.params = { ...DEFAULT_PARAMS };
+  syncInspectorUI();
+  draw2DSheet();
+  rebuild3DAssembly();
+  showToast('Reset to DOOR TYPE 21 (1010×2110 / 926×2040 mm)');
+}
+
+function setQuickAngles(angA, angB) {
+  state.animating = false;
+  updateAnimButtonUI();
+  state.params.swingAngleA = angA;
+  state.params.swingAngleB = angB;
+  syncInspectorUI();
+  draw2DSheet();
+  update3DDoorAngles();
+}
+
+function toggleLayer(layerKey, visible) {
+  state.layers[layerKey] = visible;
+  draw2DSheet();
+}
+
+function setLayoutMode(mode) {
+  state.layoutMode = mode;
+  const v2 = document.getElementById('viewport2dWrapper');
+  const v3 = document.getElementById('viewport3dWrapper');
+
+  ['btnModeSplit', 'btnMode2D', 'btnMode3D'].forEach(id => {
+    const el = document.getElementById(id);
+    el.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition';
+  });
+
+  if (mode === 'split') {
+    v2.classList.remove('hidden');
+    v3.classList.remove('hidden');
+    document.getElementById('btnModeSplit').className = 'px-2.5 py-1 rounded-md bg-sky-600 text-white shadow transition';
+  } else if (mode === '2d') {
+    v2.classList.remove('hidden');
+    v3.classList.add('hidden');
+    document.getElementById('btnMode2D').className = 'px-2.5 py-1 rounded-md bg-sky-600 text-white shadow transition';
+  } else {
+    v2.classList.add('hidden');
+    v3.classList.remove('hidden');
+    document.getElementById('btnMode3D').className = 'px-2.5 py-1 rounded-md bg-sky-600 text-white shadow transition';
+  }
+
+  setTimeout(() => {
+    resize2DCanvas();
+    onThreeResize();
+  }, 20);
+}
+
+function toggleSidebarMobile() {
+  const sb = document.getElementById('sidebar');
+  sb.classList.toggle('-translate-x-full');
+}
+
+function showToast(msg) {
+  const box = document.getElementById('toastBox');
+  document.getElementById('toastText').textContent = msg;
+  box.style.opacity = '1';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => {
+    box.style.opacity = '0';
+  }, 2400);
+}
+
+/**
+ * ============================================================================
+ * 3. SYNCHRONIZED 2D ORTHOGRAPHIC CAD SHEET ENGINE (HTML5 CANVAS)
+ * ============================================================================
+ */
+const canvas = document.getElementById('cadCanvas');
+const ctx = canvas.getContext('2d');
+
+const SHEET_THEMES = {
+  white: {
+    bg: '#ffffff',
+    gridMinor: 'rgba(15, 23, 42, 0.035)',
+    gridMajor: 'rgba(15, 23, 42, 0.08)',
+    border: '#0f172a',
+    titleBg: '#f8fafc',
+    textMain: '#0f172a',
+    textSub: '#334155',
+    wallStroke: '#0f172a',
+    wallHatch: 'rgba(71, 85, 105, 0.16)',
+    steelFill: '#f1f5f9',
+    steelStroke: '#0f172a',
+    leafFill: '#ffffff',
+    leafStroke: '#0f172a',
+    dimColor: '#0f172a',
+    dimPillBg: '#f8fafc',
+    dimPillBorder: '#0284c7',
+    swingColor: '#0f172a',
+    centerline: '#dc2626',
+    calloutBg: '#ffffff',
+    calloutBorder: '#0f172a',
+    calloutText: '#0f172a'
+  },
+  blueprint: {
+    bg: '#081226',
+    gridMinor: 'rgba(56, 189, 248, 0.06)',
+    gridMajor: 'rgba(56, 189, 248, 0.14)',
+    border: '#38bdf8',
+    titleBg: '#0c1b36',
+    textMain: '#f1f5f9',
+    textSub: '#94a3b8',
+    wallStroke: '#e2e8f0',
+    wallHatch: 'rgba(148, 163, 184, 0.25)',
+    steelFill: '#1e3a5f',
+    steelStroke: '#7dd3fc',
+    leafFill: 'rgba(56, 189, 248, 0.18)',
+    leafStroke: '#f8fafc',
+    dimColor: '#38bdf8',
+    dimPillBg: '#0f294a',
+    dimPillBorder: '#38bdf8',
+    swingColor: '#34d399',
+    centerline: '#fb7185',
+    calloutBg: '#1e293b',
+    calloutBorder: '#fbbf24',
+    calloutText: '#fde68a'
+  },
+  cream: {
+    bg: '#f7f3e8',
+    gridMinor: 'rgba(120, 90, 50, 0.06)',
+    gridMajor: 'rgba(120, 90, 50, 0.13)',
+    border: '#292524',
+    titleBg: '#efe9d8',
+    textMain: '#1c1917',
+    textSub: '#57534e',
+    wallStroke: '#1c1917',
+    wallHatch: 'rgba(87, 83, 78, 0.22)',
+    steelFill: '#e7e5e4',
+    steelStroke: '#1c1917',
+    leafFill: '#fafaf9',
+    leafStroke: '#1c1917',
+    dimColor: '#1c1917',
+    dimPillBg: '#fefce8',
+    dimPillBorder: '#0369a1',
+    swingColor: '#047857',
+    centerline: '#b91c1c',
+    calloutBg: '#fef3c7',
+    calloutBorder: '#92400e',
+    calloutText: '#451a03'
+  }
+};
+
+function resize2DCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  if (!state.cam2D.initialized && rect.width > 50) {
+    resetView2D();
+    state.cam2D.initialized = true;
+  } else {
+    draw2DSheet();
+  }
+}
+
+function resetView2D() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const sheetW = 3500;
+  const sheetH = 3150;
+  const scaleX = (rect.width - 40) / sheetW;
+  const scaleY = (rect.height - 60) / sheetH;
+  state.cam2D.scale = Math.max(0.08, Math.min(scaleX, scaleY));
+  state.cam2D.x = rect.width / 2 - (sheetW / 2) * state.cam2D.scale;
+  state.cam2D.y = rect.height / 2 - (sheetH / 2) * state.cam2D.scale + 12;
+  draw2DSheet();
+}
+
+function zoom2D(factor, centerX, centerY) {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const cx = centerX !== undefined ? centerX : rect.width / 2;
+  const cy = centerY !== undefined ? centerY : rect.height / 2;
+
+  const worldX = (cx - state.cam2D.x) / state.cam2D.scale;
+  const worldY = (cy - state.cam2D.y) / state.cam2D.scale;
+
+  state.cam2D.scale = Math.max(0.06, Math.min(2.5, state.cam2D.scale * factor));
+  state.cam2D.x = cx - worldX * state.cam2D.scale;
+  state.cam2D.y = cy - worldY * state.cam2D.scale;
+  draw2DSheet();
+}
+
+// 2D Pan & Zoom Mouse/Touch Events
+let isDragging2D = false;
+let dragStart2D = { x: 0, y: 0 };
+
+canvas.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  for (let i = state.dimHitBoxes.length - 1; i >= 0; i--) {
+    const box = state.dimHitBoxes[i];
+    if (mx >= box.x && mx <= box.x + box.w && my >= box.y && my <= box.y + box.h) {
+      openInlineEditor(box, mx, my);
+      return;
+    }
+  }
+
+  isDragging2D = true;
+  dragStart2D = { x: e.clientX - state.cam2D.x, y: e.clientY - state.cam2D.y };
+});
+
+window.addEventListener('mousemove', e => {
+  if (isDragging2D) {
+    state.cam2D.x = e.clientX - dragStart2D.x;
+    state.cam2D.y = e.clientY - dragStart2D.y;
+    draw2DSheet();
+  } else {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    let hoveringPill = false;
+    for (const box of state.dimHitBoxes) {
+      if (mx >= box.x && mx <= box.x + box.w && my >= box.y && my <= box.y + box.h) {
+        hoveringPill = true;
+        break;
+      }
+    }
+    canvas.style.cursor = hoveringPill ? 'pointer' : 'grab';
+  }
+});
+
+window.addEventListener('mouseup', () => {
+  isDragging2D = false;
+});
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+  zoom2D(factor, mx, my);
+}, { passive: false });
+
+// Touch pan support
+let lastTouchDist = null;
+canvas.addEventListener('touchstart', e => {
+  if (e.touches.length === 1) {
+    const t = e.touches[0];
+    const rect = canvas.getBoundingClientRect();
+    const mx = t.clientX - rect.left;
+    const my = t.clientY - rect.top;
+    for (const box of state.dimHitBoxes) {
+      if (mx >= box.x && mx <= box.x + box.w && my >= box.y && my <= box.y + box.h) {
+        openInlineEditor(box, mx, my);
+        return;
+      }
+    }
+    isDragging2D = true;
+    dragStart2D = { x: t.clientX - state.cam2D.x, y: t.clientY - state.cam2D.y };
+  } else if (e.touches.length === 2) {
+    lastTouchDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchmove', e => {
+  if (e.touches.length === 1 && isDragging2D) {
+    const t = e.touches[0];
+    state.cam2D.x = t.clientX - dragStart2D.x;
+    state.cam2D.y = t.clientY - dragStart2D.y;
+    draw2DSheet();
+  } else if (e.touches.length === 2 && lastTouchDist) {
+    const dist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    zoom2D(dist / lastTouchDist);
+    lastTouchDist = dist;
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchend', () => {
+  isDragging2D = false;
+  lastTouchDist = null;
+});
+
+// Inline Dimension Pill Editor Logic
+function openInlineEditor(box, screenX, screenY) {
+  const def = PARAM_DEFS.find(d => d.key === box.paramKey);
+  if (!def) return;
+  state.activeInlineParam = def;
+  const editor = document.getElementById('inlineDimEditor');
+  const input = document.getElementById('inlineDimInput');
+  document.getElementById('inlineDimTitle').textContent = def.label;
+  input.min = def.min;
+  input.max = def.max;
+  input.step = def.step;
+  input.value = state.params[def.key];
+
+  const parentRect = canvas.parentElement.getBoundingClientRect();
+  const left = Math.min(parentRect.width - 235, Math.max(12, screenX - 80));
+  const top = Math.min(parentRect.height - 95, Math.max(48, screenY + 14));
+  editor.style.left = `${left}px`;
+  editor.style.top = `${top}px`;
+  editor.classList.remove('hidden');
+  input.focus();
+  input.select();
+}
+
+function closeInlineEditor() {
+  document.getElementById('inlineDimEditor').classList.add('hidden');
+  state.activeInlineParam = null;
+}
+
+function commitInlineEditor() {
+  if (!state.activeInlineParam) return;
+  const def = state.activeInlineParam;
+  let v = parseFloat(document.getElementById('inlineDimInput').value);
+  if (!isNaN(v)) {
+    v = Math.max(def.min, Math.min(def.max, v));
+    updateParam(def.key, v);
+  }
+  closeInlineEditor();
+}
+
+document.getElementById('inlineDimInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') commitInlineEditor();
+  if (e.key === 'Escape') closeInlineEditor();
+});
+
+/**
+ * Architectural CAD dimension line helper with 45-degree bold slash ticks,
+ * oriented text (horizontal above horizontal lines, vertical rotated -90deg along vertical lines),
+ * and interactive click hitbox for 1:1 mm editing.
+ */
+function drawArchitecturalDim(x1, y1, x2, y2, offset, labelText, paramKey, theme) {
+  if (!state.layers.dims) return;
+
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return;
+
+  const ux = dx / len;
+  const uy = dy / len;
+  const nx = -uy;
+  const ny = ux;
+
+  const px1 = x1 + nx * offset;
+  const py1 = y1 + ny * offset;
+  const px2 = x2 + nx * offset;
+  const py2 = y2 + ny * offset;
+
+  const extGap = Math.sign(offset) * 10;
+  const extOver = Math.sign(offset) * 26;
+
+  ctx.save();
+  ctx.strokeStyle = theme.dimColor;
+  ctx.lineWidth = 1.4 / state.cam2D.scale;
+
+  // Extension lines
+  ctx.beginPath();
+  ctx.moveTo(x1 + nx * extGap, y1 + ny * extGap);
+  ctx.lineTo(px1 + nx * extOver, py1 + ny * extOver);
+  ctx.moveTo(x2 + nx * extGap, y2 + ny * extGap);
+  ctx.lineTo(px2 + nx * extOver, py2 + ny * extOver);
+  // Main dimension line
+  ctx.moveTo(px1 - ux * 22, py1 - uy * 22);
+  ctx.lineTo(px2 + ux * 22, py2 + uy * 22);
+  ctx.stroke();
+
+  // Heavy 45-degree architectural slash ticks matching reference drawing
+  const tickR = 18;
+  const angle = Math.atan2(uy, ux) - Math.PI / 4;
+  const tx = Math.cos(angle) * tickR;
+  const ty = Math.sin(angle) * tickR;
+
+  ctx.lineWidth = 3.2 / state.cam2D.scale;
+  ctx.beginPath();
+  ctx.moveTo(px1 - tx, py1 - ty);
+  ctx.lineTo(px1 + tx, py1 + ty);
+  ctx.moveTo(px2 - tx, py2 - ty);
+  ctx.lineTo(px2 + tx, py2 + ty);
+  ctx.stroke();
+
+  // Midpoint position in screen space
+  const mx = (px1 + px2) / 2;
+  const my = (py1 + py2) / 2;
+  const isVertical = Math.abs(dy) > Math.abs(dx);
+
+  const screenX = mx * state.cam2D.scale + state.cam2D.x;
+  const screenY = my * state.cam2D.scale + state.cam2D.y;
+
+  ctx.restore();
+  ctx.save();
+  ctx.setTransform(window.devicePixelRatio || 1, 0, 0, window.devicePixelRatio || 1, 0, 0);
+
+  ctx.font = '600 10.5px "Inter", sans-serif';
+  const metrics = ctx.measureText(labelText);
+  const padX = 5;
+  const textW = metrics.width + padX * 2;
+  const textH = 16;
+
+  if (isVertical) {
+    // Rotated -90 degrees along vertical dimension line (matching "2040 DOOR LEAF HEIGHT" & "2110 STRUCTURAL OPENING HEIGHT")
+    const pillX = screenX - textH - 3;
+    const pillY = screenY - textW / 2;
+
+    if (paramKey) {
+      ctx.fillStyle = theme.dimPillBg;
+      ctx.strokeStyle = theme.dimPillBorder;
+      ctx.lineWidth = 1;
+      roundRectScreen(ctx, pillX, pillY, textH, textW, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      state.dimHitBoxes.push({
+        x: pillX,
+        y: pillY,
+        w: textH,
+        h: textW,
+        paramKey
+      });
+    }
+
+    ctx.translate(screenX - textH / 2 - 3, screenY);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = theme.dimColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labelText, 0, 0);
+  } else {
+    // Horizontal dimension label centered above dimension line (matching "1010 STRUCTURAL OPENING WIDTH" & "926 DOOR LEAF WIDTH")
+    const pillX = screenX - textW / 2;
+    const pillY = screenY - textH - 4;
+
+    if (paramKey) {
+      ctx.fillStyle = theme.dimPillBg;
+      ctx.strokeStyle = theme.dimPillBorder;
+      ctx.lineWidth = 1;
+      roundRectScreen(ctx, pillX, pillY, textW, textH, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      state.dimHitBoxes.push({
+        x: pillX,
+        y: pillY,
+        w: textW,
+        h: textH,
+        paramKey
+      });
+    }
+
+    ctx.fillStyle = theme.dimColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labelText, screenX, pillY + textH / 2);
+  }
+
+  ctx.restore();
+}
+
+function roundRectScreen(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y);
+  c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r);
+  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r);
+  c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+}
+
+function drawWallHatchRect(x, y, w, h, theme) {
+  ctx.save();
+  ctx.fillStyle = theme.wallHatch;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = theme.wallStroke;
+  ctx.lineWidth = 2.0 / state.cam2D.scale;
+  ctx.strokeRect(x, y, w, h);
+
+  if (state.layers.hatch) {
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.strokeStyle = theme.wallStroke;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 1.1 / state.cam2D.scale;
+    const step = 32;
+    const span = w + h;
+    for (let d = -h; d < span; d += step) {
+      ctx.moveTo(x + d, y);
+      ctx.lineTo(x + d - h, y + h);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawCalloutBadge(x, y, code, label, theme, alignRight = true) {
+  if (!state.layers.callouts) return;
+  ctx.save();
+  const r = 34;
+  ctx.strokeStyle = theme.calloutBorder;
+  ctx.lineWidth = 2 / state.cam2D.scale;
+
+  ctx.fillStyle = theme.calloutBg;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = theme.calloutText;
+  ctx.font = 'bold 28px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(code, x, y + 1);
+
+  if (label) {
+    const dir = alignRight ? 1 : -1;
+    const textW = label.length * 16 + 24;
+    ctx.beginPath();
+    ctx.moveTo(x + dir * r, y + r);
+    ctx.lineTo(x + dir * (r + textW), y + r);
+    ctx.stroke();
+
+    ctx.fillStyle = theme.textMain;
+    ctx.font = '600 24px "Inter", sans-serif';
+    ctx.textAlign = alignRight ? 'left' : 'right';
+    ctx.fillText(label, x + dir * (r + 12), y + r - 12);
+  }
+  ctx.restore();
+}
+
+/**
+ * Main 2D Orthographic Sheet Render Pipeline
+ * Matches the reference DOOR TYPE 21 elevation dimensions, hardware, FFL line,
+ * and specification schedule on the left, plus synchronized Plan (1B/1C) & Header (1S) views on the right.
+ */
+function draw2DSheet() {
+  const p = state.params;
+  const g = computeGeometry(p);
+  const theme = SHEET_THEMES[p.viewTheme];
+  const rect = canvas.parentElement.getBoundingClientRect();
+
+  state.dimHitBoxes = [];
+
+  // Clear background
+  ctx.save();
+  ctx.fillStyle = theme.bg;
+  ctx.fillRect(0, 0, rect.width, rect.height);
+
+  // Apply 2D pan & zoom transform (1 unit = 1 real-world millimeter)
+  ctx.translate(state.cam2D.x, state.cam2D.y);
+  ctx.scale(state.cam2D.scale, state.cam2D.scale);
+
+  const sheetW = 3500;
+  const sheetH = 3150;
+
+  // Drafting Grid (100mm minor, 500mm major)
+  ctx.lineWidth = 1 / state.cam2D.scale;
+  ctx.strokeStyle = theme.gridMinor;
+  ctx.beginPath();
+  for (let gx = 0; gx <= sheetW; gx += 100) {
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, sheetH);
+  }
+  for (let gy = 0; gy <= sheetH; gy += 100) {
+    ctx.moveTo(0, gy);
+    ctx.lineTo(sheetW, gy);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = theme.gridMajor;
+  ctx.beginPath();
+  for (let gx = 0; gx <= sheetW; gx += 500) {
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, sheetH);
+  }
+  for (let gy = 0; gy <= sheetH; gy += 500) {
+    ctx.moveTo(0, gy);
+    ctx.lineTo(sheetW, gy);
+  }
+  ctx.stroke();
+
+  // Outer Architectural Drawing Sheet Border
+  ctx.strokeStyle = theme.border;
+  ctx.lineWidth = 3.2 / state.cam2D.scale;
+  ctx.strokeRect(40, 40, sheetW - 80, sheetH - 80);
+  ctx.lineWidth = 1.2 / state.cam2D.scale;
+  ctx.strokeRect(58, 58, sheetW - 116, sheetH - 116);
+
+  // =========================================================================
+  // VIEW A: DOOR TYPE 21 FRONT ELEVATION (UNIT A SIDE) — Left Column
+  // =========================================================================
+  const elevCX = 880;
+  const fflY = 2440; // Finished Floor Level datum Y
+  const roughTopY = fflY - g.roughH;           // 2110 mm above FFL
+  const headClearY = fflY - g.clearH;          // 2051 mm above FFL
+  const leftRoughX = elevCX - g.roughW / 2;    // -505 mm from center (1010 total)
+  const rightRoughX = elevCX + g.roughW / 2;   // +505 mm from center
+  const leftClearX = elevCX - g.clearW / 2;    // -466 mm from center (932 total)
+  const rightClearX = elevCX + g.clearW / 2;   // +466 mm from center
+
+  // Finished Floor Level (FFL) Dash-Dot-Dot Datum Line matching reference drawing
+  ctx.save();
+  ctx.strokeStyle = theme.wallStroke;
+  ctx.lineWidth = 3.0 / state.cam2D.scale;
+  ctx.beginPath();
+  ctx.moveTo(leftRoughX - 240, fflY);
+  ctx.lineTo(rightRoughX + 240, fflY);
+  ctx.stroke();
+
+  ctx.lineWidth = 1.5 / state.cam2D.scale;
+  ctx.setLineDash([28, 8, 5, 8, 5, 8]);
+  ctx.beginPath();
+  ctx.moveTo(leftRoughX - 240, fflY - 12);
+  ctx.lineTo(rightRoughX + 240, fflY - 12);
+  ctx.stroke();
+  ctx.restore();
+
+  // Outer Structural Opening / Architrave Outer Envelope (1010 x 2110 mm)
+  ctx.fillStyle = theme.steelFill;
+  ctx.strokeStyle = theme.steelStroke;
+  ctx.lineWidth = 2.4 / state.cam2D.scale;
+  ctx.beginPath();
+  ctx.rect(leftRoughX, roughTopY, g.roughW, g.roughH);
+  ctx.fill();
+  ctx.stroke();
+
+  // Dashed Structural Wall / Frame Back-Line inside Jamb & Head (matching reference)
+  ctx.save();
+  ctx.strokeStyle = theme.steelStroke;
+  ctx.lineWidth = 1.6 / state.cam2D.scale;
+  ctx.setLineDash([12, 8]);
+  ctx.beginPath();
+  ctx.moveTo(leftRoughX + 34, fflY);
+  ctx.lineTo(leftRoughX + 34, roughTopY + 34);
+  ctx.lineTo(rightRoughX - 34, roughTopY + 34);
+  ctx.lineTo(rightRoughX - 34, fflY);
+  ctx.stroke();
+  ctx.restore();
+
+  // Inner Frame Clear Opening (932 x 2051 mm)
+  ctx.fillStyle = theme.bg;
+  ctx.fillRect(leftClearX, headClearY, g.clearW, g.clearH);
+  ctx.strokeStyle = theme.steelStroke;
+  ctx.lineWidth = 2.0 / state.cam2D.scale;
+  ctx.strokeRect(leftClearX, headClearY, g.clearW, g.clearH);
+
+  // Door Leaf A (926 x 2040 mm) with 3mm top/side gap and 8mm floor undercut
+  const leafX = leftClearX + g.perimeterGap;
+  const leafY = headClearY + g.perimeterGap;
+  ctx.fillStyle = theme.leafFill;
+  ctx.strokeStyle = theme.leafStroke;
+  ctx.lineWidth = 2.4 / state.cam2D.scale;
+  ctx.fillRect(leafX, leafY, g.leafW, g.leafH);
+  ctx.strokeRect(leafX, leafY, g.leafW, g.leafH);
+
+  // Architectural Hinge Swing Dashed Lines (> apex pointing to RIGHT Hinge Jamb, matching reference)
+  if (state.layers.swings) {
+    ctx.save();
+    ctx.strokeStyle = theme.swingColor;
+    ctx.lineWidth = 1.9 / state.cam2D.scale;
+    ctx.setLineDash([16, 10]);
+    const midLeafY = leafY + g.leafH / 2;
+    ctx.beginPath();
+    ctx.moveTo(leafX, leafY);
+    ctx.lineTo(leafX + g.leafW, midLeafY);
+    ctx.lineTo(leafX, leafY + g.leafH);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Lever Handle & Thumb Turn Lock on LEFT Lock Stile (matching reference drawing)
+  const lockX = leafX + 115;
+  const handleY = fflY - 1020;
+  const thumbturnY = fflY - 1135;
+
+  ctx.save();
+  ctx.strokeStyle = theme.leafStroke;
+  ctx.fillStyle = theme.bg;
+  ctx.lineWidth = 2.2 / state.cam2D.scale;
+
+  // Lever rose & horizontal right-pointing lever handle
+  ctx.beginPath();
+  ctx.arc(lockX, handleY, 26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillRect(lockX + 12, handleY - 9, 138, 18);
+  ctx.strokeRect(lockX + 12, handleY - 9, 138, 18);
+
+  // Thumb turn lock rose & horizontal slot below lever
+  ctx.beginPath();
+  ctx.arc(lockX, thumbturnY, 24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillRect(lockX - 13, thumbturnY - 5, 26, 10);
+  ctx.strokeRect(lockX - 13, thumbturnY - 5, 26, 10);
+  ctx.restore();
+
+  // Orthogonal Callout Leader for "THUMB TURN LOCK" on Left (matching reference)
+  if (state.layers.callouts) {
+    ctx.save();
+    ctx.strokeStyle = theme.textMain;
+    ctx.fillStyle = theme.textMain;
+    ctx.lineWidth = 1.8 / state.cam2D.scale;
+
+    const targetY = thumbturnY + 28;
+    const elbowY = thumbturnY + 145;
+    const textEndX = leftRoughX - 28;
+
+    ctx.beginPath();
+    ctx.moveTo(lockX, targetY);
+    ctx.lineTo(lockX, elbowY);
+    ctx.lineTo(textEndX, elbowY);
+    ctx.stroke();
+
+    // Upward arrowhead pointing to thumb turn lock
+    ctx.beginPath();
+    ctx.moveTo(lockX, targetY);
+    ctx.lineTo(lockX - 8, targetY + 24);
+    ctx.lineTo(lockX + 8, targetY + 24);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.font = '600 22px "Inter", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const noteX = leftRoughX - 165;
+    ctx.fillText('THUMB', noteX, elbowY);
+    ctx.fillText('TURN', noteX, elbowY + 28);
+    ctx.fillText('LOCK', noteX, elbowY + 56);
+    ctx.restore();
+  }
+
+  // Centerlines in Elevation
+  if (state.layers.centerlines) {
+    ctx.save();
+    ctx.strokeStyle = theme.centerline;
+    ctx.lineWidth = 1.1 / state.cam2D.scale;
+    ctx.setLineDash([36, 10, 6, 10]);
+    ctx.beginPath();
+    ctx.moveTo(elevCX, roughTopY - 180);
+    ctx.lineTo(elevCX, fflY + 60);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // EXACT 1:1 MM LABELLED DIMENSIONS MATCHING UPLOADED REFERENCE IMAGE
+  // =========================================================================
+  // 1. Top outer dimension: "1010 STRUCTURAL OPENING WIDTH"
+  drawArchitecturalDim(
+    leftRoughX, roughTopY,
+    rightRoughX, roughTopY,
+    -95,
+    `${p.structuralWidth} STRUCTURAL OPENING WIDTH`,
+    'structuralWidth',
+    theme
+  );
+
+  // 2. Inner top dimension across door leaf: "926 DOOR LEAF WIDTH"
+  drawArchitecturalDim(
+    leafX, leafY + 135,
+    leafX + g.leafW, leafY + 135,
+    0,
+    `${p.leafWidth} DOOR LEAF WIDTH`,
+    'leafWidth',
+    theme
+  );
+
+  // 3. Inner vertical dimension along door leaf height: "2040 DOOR LEAF HEIGHT"
+  drawArchitecturalDim(
+    leafX + g.leafW - 140, leafY,
+    leafX + g.leafW - 140, leafY + g.leafH,
+    0,
+    `${p.leafHeight} DOOR LEAF HEIGHT`,
+    'leafHeight',
+    theme
+  );
+
+  // 4. Right outer vertical dimension: "2110 STRUCTURAL OPENING HEIGHT"
+  drawArchitecturalDim(
+    rightRoughX, roughTopY,
+    rightRoughX, fflY,
+    -135,
+    `${p.structuralHeight} STRUCTURAL OPENING HEIGHT`,
+    'structuralHeight',
+    theme
+  );
+
+  // =========================================================================
+  // DOOR TYPE 21 ARCHITECTURAL SPECIFICATION SCHEDULE BELOW ELEVATION
+  // =========================================================================
+  drawDoorType21Schedule(leftRoughX, fflY + 115, p, g, theme);
+
+  // =========================================================================
+  // VIEW B: HORIZONTAL PLAN SECTION (DETAIL 1B / 1C CUT) — Right Upper
+  // =========================================================================
+  const planCX = 2520;
+  const planCZ = 920; // Centerline of Partition Wall in Plan
+
+  ctx.fillStyle = theme.textMain;
+  ctx.font = '700 32px "Inter", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`VIEW B — HORIZONTAL PLAN SECTION (DETAIL ${p.handingMode})`, planCX, 145);
+  ctx.fillStyle = theme.textSub;
+  ctx.font = '500 22px "JetBrains Mono", monospace';
+  ctx.fillText(
+    g.isSameSideHinge
+      ? 'JAMB HINGE / HINGE (STANDARD)  |  INTERCONNECTING 2No. LEAF'
+      : 'JAMB HINGE / STRIKE (ON REQUEST)  |  OPPOSITE HINGE JAMBS',
+    planCX, 180
+  );
+
+  // Room Unit Labels in Plan
+  ctx.fillStyle = theme.dimPillBorder;
+  ctx.font = '700 26px "JetBrains Mono", monospace';
+  ctx.fillText('UNIT B (ADJACENT ROOM)', planCX, planCZ - g.halfWall - 340);
+  ctx.fillText('UNIT A (PRIMARY ROOM)', planCX, planCZ + g.halfWall + 430);
+
+  // Partition Wall Cross-Section Left & Right of Opening (202mm default)
+  const wallPlanLen = 360;
+  const planLeftRoughX = planCX - g.roughW / 2;
+  const planRightRoughX = planCX + g.roughW / 2;
+  const wallTopZ = planCZ - g.halfWall;
+  const wallBotZ = planCZ + g.halfWall;
+
+  drawWallHatchRect(planLeftRoughX - wallPlanLen, wallTopZ, wallPlanLen, g.effectiveWallDepth, theme);
+  drawWallHatchRect(planRightRoughX, wallTopZ, wallPlanLen, g.effectiveWallDepth, theme);
+
+  // Draw Double-Rabbet Frame Jamb Profiles (Left & Right)
+  drawDoubleRabbetJambPlan(planCX, planCZ, g, p, theme, -1); // Left Jamb
+  drawDoubleRabbetJambPlan(planCX, planCZ, g, p, theme, +1); // Right Jamb
+
+  // Unit A Door Leaf (Hinged on Right Jamb +clearW/2, extends Left -1 when closed, swings into +Z Unit A)
+  const pivotAX = planCX + g.hingeAX;
+  const pivotAZ = planCZ + g.hingeAZ;
+  drawPlanDoorLeaf(
+    pivotAX, pivotAZ,
+    g.leafW, g.leafT,
+    g.swingRadA,
+    -1, // Hinged on right (+X), extends left (-X) when closed
+    +1, // Swings into +Z (Unit A)
+    'UNIT A LEAF',
+    p.swingAngleA,
+    theme
+  );
+
+  // Unit B Door Leaf (Swings up into -Z Unit B)
+  const pivotBX = planCX + g.hingeBX;
+  const pivotBZ = planCZ + g.hingeBZ;
+  drawPlanDoorLeaf(
+    pivotBX, pivotBZ,
+    g.leafW, g.leafT,
+    g.swingRadB,
+    g.isSameSideHinge ? -1 : +1, // 1B extends left from right jamb; 1C extends right from left jamb
+    -1, // Swings into -Z (Unit B)
+    'UNIT B LEAF',
+    p.swingAngleB,
+    theme
+  );
+
+  // Centerlines in Plan
+  if (state.layers.centerlines) {
+    ctx.save();
+    ctx.strokeStyle = theme.centerline;
+    ctx.lineWidth = 1.2 / state.cam2D.scale;
+    ctx.setLineDash([32, 10, 6, 10]);
+    ctx.beginPath();
+    ctx.moveTo(planCX, wallTopZ - 320);
+    ctx.lineTo(planCX, wallBotZ + 400);
+    ctx.moveTo(planLeftRoughX - wallPlanLen - 50, planCZ);
+    ctx.lineTo(planRightRoughX + wallPlanLen + 50, planCZ);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Callout Badge for Detail 1B / 1C
+  drawCalloutBadge(planLeftRoughX - wallPlanLen + 60, wallBotZ + 290, p.handingMode, g.isSameSideHinge ? 'JAMB HINGE / HINGE' : 'JAMB HINGE / STRIKE', theme, true);
+
+  // Plan Section Dimensions
+  drawArchitecturalDim(
+    planRightRoughX + wallPlanLen, wallTopZ,
+    planRightRoughX + wallPlanLen, wallBotZ,
+    -90, `WALL = ${g.effectiveWallDepth} mm`, 'wallThickness', theme
+  );
+  drawArchitecturalDim(
+    planCX - g.roughW / 2, wallBotZ + 330,
+    planCX + g.roughW / 2, wallBotZ + 330,
+    85, `${p.structuralWidth} STRUCTURAL OPENING`, 'structuralWidth', theme
+  );
+  drawArchitecturalDim(
+    planRightRoughX + 20, planCZ - g.halfStop,
+    planRightRoughX + 20, planCZ + g.halfStop,
+    -180, `STOP = ${p.stopWidth} mm`, 'stopWidth', theme
+  );
+
+  // =========================================================================
+  // VIEW C: VERTICAL HEADER SECTION (DETAIL 1S) — Right Lower
+  // =========================================================================
+  const headCX = 2520;
+  const headZ = planCZ;
+  const headY = 2060; // Underside of header stop
+
+  ctx.fillStyle = theme.textMain;
+  ctx.font = '700 32px "Inter", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('VIEW C — VERTICAL HEADER SECTION (DETAIL 1S)', headCX, 1660);
+  ctx.fillStyle = theme.textSub;
+  ctx.font = '500 22px "JetBrains Mono", monospace';
+  ctx.fillText(`HARDWOOD DOUBLE-RABBET HEADER w/ ${p.frameFace}×18 PRIMED MDF ARCHITRAVE`, headCX, 1695);
+
+  // Lintel Wall Above Header
+  const lintelH = 260;
+  drawWallHatchRect(headZ - g.halfWall, headY - g.headDepth - lintelH, g.effectiveWallDepth, lintelH, theme);
+
+  // Header Double-Rabbet Profile
+  drawDoubleRabbetHeaderSection(headZ, headY, g, p, theme);
+
+  // Top sections of both Unit A and Unit B doors below header
+  const leafSectH = 210;
+  const doorAY = headY - g.rabbetDepthA + g.perimeterGap;
+  const doorBY = headY - g.rabbetDepthB + g.perimeterGap;
+
+  // Unit B Door Top Section (Left, Z < 0)
+  const leafBZ = headZ - g.halfStop - 2 - g.leafT;
+  ctx.fillStyle = theme.leafFill;
+  ctx.strokeStyle = theme.leafStroke;
+  ctx.lineWidth = 2.2 / state.cam2D.scale;
+  ctx.fillRect(leafBZ, doorBY, g.leafT, leafSectH);
+  ctx.strokeRect(leafBZ, doorBY, g.leafT, leafSectH);
+
+  // Unit A Door Top Section (Right, Z > 0)
+  const leafAZ = headZ + g.halfStop + 2;
+  ctx.fillRect(leafAZ, doorAY, g.leafT, leafSectH);
+  ctx.strokeRect(leafAZ, doorAY, g.leafT, leafSectH);
+
+  // Break lines at bottom of sectioned door leaves
+  drawBreakLine(leafBZ - 12, doorBY + leafSectH, leafBZ + g.leafT + 12, theme);
+  drawBreakLine(leafAZ - 12, doorAY + leafSectH, leafAZ + g.leafT + 12, theme);
+
+  // Room Side Labels for Header Section
+  ctx.fillStyle = theme.textSub;
+  ctx.font = '600 22px "JetBrains Mono", monospace';
+  ctx.fillText('UNIT B', headZ - g.halfWall - 95, headY + 90);
+  ctx.fillText('UNIT A', headZ + g.halfWall + 95, headY + 90);
+
+  // Callout 1S
+  drawCalloutBadge(headZ - g.halfWall - 220, headY + 180, '1S', 'HEADER SECTION', theme, true);
+
+  // Header Dimensions
+  drawArchitecturalDim(
+    headZ + g.halfStop + 2, doorAY + leafSectH - 35,
+    headZ + g.halfStop + 2 + g.leafT, doorAY + leafSectH - 35,
+    95, `LEAF = ${p.leafThickness} mm`, 'leafThickness', theme
+  );
+  drawArchitecturalDim(
+    headZ + g.halfStop, headY + 35,
+    headZ + g.halfWall, headY + 35,
+    85, `RABBET = ${Math.round(g.rabbetDepthA)} mm`, 'frameRabbet', theme
+  );
+
+  // =========================================================================
+  // ARCHITECTURAL CAD TITLE BLOCK (Bottom Right)
+  // =========================================================================
+  drawTitleBlock(sheetW, sheetH, p, g, theme);
+
+  ctx.restore();
+}
+
+/**
+ * Renders the DOOR TYPE 21 Architectural Schedule Table below the front elevation
+ * matching the uploaded drawing specification layout.
+ */
+function drawDoorType21Schedule(startX, startY, p, g, theme) {
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+
+  // Title Row: DOOR TYPE 21 (INTERCONNECTING DOORS - 2No. LEAF)
+  ctx.fillStyle = theme.textMain;
+  ctx.font = '700 38px "Inter", sans-serif';
+  ctx.fillText('DOOR TYPE 21', startX, startY);
+
+  ctx.font = '600 24px "Inter", sans-serif';
+  ctx.fillText('(INTERCONNECTING DOORS - 2No. LEAF)', startX + 310, startY - 3);
+
+  const specs = [
+    ['SECURITY RATING', 'PAS24'],
+    ['FIRE RATING', 'FD30S'],
+    ['ACOUSTIC RATING', '37 dB Rw (EACH DOOR)'],
+    ['FRAME', 'HARDWOOD'],
+    ['ARCHITRAVE', `${p.frameFace}x18 PRIMED MDF`],
+    ['CORE', 'SOLID TO MEET PERFORMANCE REQUIREMENT'],
+    ['LIPPINGS', 'HARDWOOD TO ALL EDGES'],
+    ['FINISH', 'PRIMED FOR PAINTING'],
+    ['WALL THICKNESS', `TYPICALLY ${g.effectiveWallDepth}mm`],
+    ['IRONMONGERY', '3 No. HINGES'],
+    ['', 'LEVER HANDLE WITH LOCKING SYSTEM (1no. TO EACH LEAF- ROOM SIDE'],
+    ['', 'ONLY)'],
+    ['', 'ALL IRONMONGERY TO COMPLY WITH PAS 24 CERTIFICATE']
+  ];
+
+  let curY = startY + 52;
+  const col2X = startX + 325;
+
+  specs.forEach(([key, val]) => {
+    if (key) {
+      ctx.fillStyle = theme.textMain;
+      ctx.font = '700 21px "Inter", sans-serif';
+      ctx.fillText(key, startX, curY);
+    }
+    ctx.fillStyle = theme.textMain;
+    ctx.font = '500 21px "Inter", sans-serif';
+    ctx.fillText(val, col2X, curY);
+    curY += 32;
+  });
+
+  ctx.restore();
+}
+
+/**
+ * Draws the double-rabbeted jamb profile with architrave wraps on both sides of the wall.
+ */
+function drawDoubleRabbetJambPlan(planCX, planCZ, g, p, theme, sideSign) {
+  const clearX = planCX + sideSign * (g.clearW / 2);
+  const backX = planCX + sideSign * (g.frameOuterW / 2);
+  const casingOuterX = clearX + sideSign * (g.jambDepth + p.frameFace);
+  const wallOuterZ = g.halfWall;
+  const casingZ = wallOuterZ + g.casingReturn;
+
+  ctx.save();
+  ctx.fillStyle = theme.steelFill;
+  ctx.strokeStyle = theme.steelStroke;
+  ctx.lineWidth = 2.2 / state.cam2D.scale;
+
+  ctx.beginPath();
+  ctx.moveTo(casingOuterX, planCZ - wallOuterZ);
+  ctx.lineTo(casingOuterX, planCZ - casingZ);
+  ctx.lineTo(backX, planCZ - casingZ);
+  ctx.lineTo(backX, planCZ - g.halfStop);
+  ctx.lineTo(clearX, planCZ - g.halfStop);
+  ctx.lineTo(clearX, planCZ + g.halfStop);
+  ctx.lineTo(backX, planCZ + g.halfStop);
+  ctx.lineTo(backX, planCZ + casingZ);
+  ctx.lineTo(casingOuterX, planCZ + casingZ);
+  ctx.lineTo(casingOuterX, planCZ + wallOuterZ);
+  ctx.lineTo(backX, planCZ + wallOuterZ);
+  ctx.lineTo(backX, planCZ - wallOuterZ);
+  ctx.closePath();
+
+  ctx.fill();
+  ctx.stroke();
+
+  // Hinge barrel circles on active hinge jambs
+  const barrelR = 9;
+  ctx.fillStyle = theme.steelStroke;
+  // Unit A hinged on Right Jamb (sideSign === +1)
+  if (sideSign === +1) {
+    ctx.beginPath();
+    ctx.arc(planCX + g.hingeAX, planCZ + g.hingeAZ, barrelR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Unit B hinged on Right (+1) in 1B, or Left (-1) in 1C
+  if ((g.isSameSideHinge && sideSign === +1) || (!g.isSameSideHinge && sideSign === -1)) {
+    ctx.beginPath();
+    ctx.arc(planCX + g.hingeBX, planCZ + g.hingeBZ, barrelR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Draws the rotated double-rabbet header profile in Vertical Section (Detail 1S)
+ */
+function drawDoubleRabbetHeaderSection(headZ, headY, g, p, theme) {
+  const stopBottomY = headY;
+  const rabbetTopY = headY - g.headDepth;
+  const trimTopY = rabbetTopY - p.frameFace;
+  const wallOuterZ = g.halfWall;
+  const casingZ = wallOuterZ + g.casingReturn;
+
+  ctx.save();
+  ctx.fillStyle = theme.steelFill;
+  ctx.strokeStyle = theme.steelStroke;
+  ctx.lineWidth = 2.2 / state.cam2D.scale;
+
+  ctx.beginPath();
+  ctx.moveTo(headZ - wallOuterZ, trimTopY);
+  ctx.lineTo(headZ - casingZ, trimTopY);
+  ctx.lineTo(headZ - casingZ, rabbetTopY);
+  ctx.lineTo(headZ - g.halfStop, rabbetTopY);
+  ctx.lineTo(headZ - g.halfStop, stopBottomY);
+  ctx.lineTo(headZ + g.halfStop, stopBottomY);
+  ctx.lineTo(headZ + g.halfStop, rabbetTopY);
+  ctx.lineTo(headZ + casingZ, rabbetTopY);
+  ctx.lineTo(headZ + casingZ, trimTopY);
+  ctx.lineTo(headZ + wallOuterZ, trimTopY);
+  ctx.lineTo(headZ + wallOuterZ, rabbetTopY);
+  ctx.lineTo(headZ - wallOuterZ, rabbetTopY);
+  ctx.closePath();
+
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Draws an articulating door leaf + dashed 90° swing arc in Plan View
+ */
+function drawPlanDoorLeaf(pivotX, pivotZ, leafW, leafT, swingRad, dirX, swingDirZ, label, angleDeg, theme) {
+  ctx.save();
+
+  const baseAngle = dirX > 0 ? 0 : Math.PI;
+  const openAngle = baseAngle + dirX * swingDirZ * swingRad;
+  const maxSwingAngle = baseAngle + dirX * swingDirZ * (Math.PI / 2);
+
+  if (state.layers.swings) {
+    ctx.strokeStyle = theme.swingColor;
+    ctx.lineWidth = 1.6 / state.cam2D.scale;
+    ctx.setLineDash([16, 12]);
+    ctx.beginPath();
+    const ccw = (dirX * swingDirZ) < 0;
+    ctx.arc(pivotX, pivotZ, leafW, baseAngle, maxSwingAngle, ccw);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(pivotX, pivotZ);
+    ctx.lineTo(pivotX + Math.cos(maxSwingAngle) * leafW, pivotZ + Math.sin(maxSwingAngle) * leafW);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  ctx.translate(pivotX, pivotZ);
+  ctx.rotate(openAngle);
+
+  ctx.fillStyle = theme.leafFill;
+  ctx.strokeStyle = theme.leafStroke;
+  ctx.lineWidth = 2.4 / state.cam2D.scale;
+  ctx.fillRect(0, -leafT / 2, leafW, leafT);
+  ctx.strokeRect(0, -leafT / 2, leafW, leafT);
+
+  const handleDist = leafW - 115;
+  ctx.fillStyle = theme.steelStroke;
+  ctx.fillRect(handleDist - 12, leafT / 2, 24, 16);
+  ctx.fillRect(handleDist - 12, -leafT / 2 - 16, 24, 16);
+
+  ctx.fillStyle = theme.swingColor;
+  ctx.font = '600 20px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  if (dirX < 0) {
+    ctx.save();
+    ctx.translate(leafW * 0.5, -leafT / 2 - 22);
+    ctx.rotate(Math.PI);
+    ctx.fillText(`${label} (${Math.round(angleDeg)}°)`, 0, 0);
+    ctx.restore();
+  } else {
+    ctx.fillText(`${label} (${Math.round(angleDeg)}°)`, leafW * 0.5, -leafT / 2 - 18);
+  }
+
+  ctx.restore();
+}
+
+function drawBreakLine(x1, y, x2, theme) {
+  const mid = (x1 + x2) / 2;
+  ctx.save();
+  ctx.strokeStyle = theme.wallStroke;
+  ctx.lineWidth = 1.8 / state.cam2D.scale;
+  ctx.beginPath();
+  ctx.moveTo(x1, y);
+  ctx.lineTo(mid - 14, y);
+  ctx.lineTo(mid - 7, y - 14);
+  ctx.lineTo(mid + 7, y + 14);
+  ctx.lineTo(mid + 14, y);
+  ctx.lineTo(x2, y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTitleBlock(sheetW, sheetH, p, g, theme) {
+  const tbW = 1480;
+  const tbH = 380;
+  const tbX = sheetW - 58 - tbW;
+  const tbY = sheetH - 58 - tbH;
+
+  ctx.save();
+  ctx.fillStyle = theme.titleBg;
+  ctx.strokeStyle = theme.border;
+  ctx.lineWidth = 2.6 / state.cam2D.scale;
+  ctx.fillRect(tbX, tbY, tbW, tbH);
+  ctx.strokeRect(tbX, tbY, tbW, tbH);
+
+  ctx.lineWidth = 1.4 / state.cam2D.scale;
+  ctx.beginPath();
+  ctx.moveTo(tbX, tbY + 110);
+  ctx.lineTo(tbX + tbW, tbY + 110);
+  ctx.moveTo(tbX, tbY + 245);
+  ctx.lineTo(tbX + tbW, tbY + 245);
+  ctx.moveTo(tbX + 940, tbY);
+  ctx.lineTo(tbX + 940, tbY + tbH);
+  ctx.moveTo(tbX + 1210, tbY + 245);
+  ctx.lineTo(tbX + 1210, tbY + tbH);
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = theme.textSub;
+  ctx.font = '600 18px "JetBrains Mono", monospace';
+  ctx.fillText('PROJECT / ASSEMBLY TITLE', tbX + 24, tbY + 34);
+  ctx.fillStyle = theme.textMain;
+  ctx.font = '700 30px "Inter", sans-serif';
+  ctx.fillText('DOOR TYPE 21 (INTERCONNECTING DOORS - 2No. LEAF)', tbX + 24, tbY + 82);
+
+  ctx.fillStyle = theme.textSub;
+  ctx.font = '600 18px "JetBrains Mono", monospace';
+  ctx.fillText('SPECIFICATION & SCHEDULE NOTES', tbX + 24, tbY + 144);
+  ctx.fillStyle = theme.textMain;
+  ctx.font = '500 20px "JetBrains Mono", monospace';
+  ctx.fillText(`• RATING: FD30S / PAS24 / 37 dB Rw  |  HARDWOOD FRAME + ${p.frameFace}x18 MDF`, tbX + 24, tbY + 182);
+  ctx.fillText(`• STRUCTURAL OPENING: ${p.structuralWidth}W × ${p.structuralHeight}H mm  |  WALL: ${g.effectiveWallDepth} mm`, tbX + 24, tbY + 216);
+
+  ctx.fillStyle = theme.textSub;
+  ctx.font = '600 18px "JetBrains Mono", monospace';
+  ctx.fillText('HANDING CONFIGURATION', tbX + 24, tbY + 280);
+  ctx.fillStyle = theme.dimPillBorder;
+  ctx.font = '700 26px "JetBrains Mono", monospace';
+  ctx.fillText(
+    p.handingMode === '1B'
+      ? 'DETAIL 1B — JAMB HINGE / HINGE (STANDARD)'
+      : 'DETAIL 1C — JAMB HINGE / STRIKE (ON REQUEST)',
+    tbX + 24, tbY + 332
+  );
+
+  ctx.fillStyle = theme.textSub;
+  ctx.font = '600 18px "JetBrains Mono", monospace';
+  ctx.fillText('DOOR TYPE', tbX + 964, tbY + 34);
+  ctx.fillStyle = theme.dimPillBorder;
+  ctx.font = '700 34px "JetBrains Mono", monospace';
+  ctx.fillText('TYPE 21', tbX + 964, tbY + 84);
+
+  ctx.fillStyle = theme.textSub;
+  ctx.font = '600 18px "JetBrains Mono", monospace';
+  ctx.fillText('LEAF DIMENSIONS (2No.)', tbX + 964, tbY + 144);
+  ctx.fillStyle = theme.textMain;
+  ctx.font = '600 24px "JetBrains Mono", monospace';
+  ctx.fillText(`${g.leafW} × ${g.leafH} × ${g.leafT} mm`, tbX + 964, tbY + 195);
+
+  ctx.fillStyle = theme.textSub;
+  ctx.font = '600 18px "JetBrains Mono", monospace';
+  ctx.fillText('SCALE', tbX + 964, tbY + 280);
+  ctx.fillStyle = theme.textMain;
+  ctx.font = '700 26px "JetBrains Mono", monospace';
+  ctx.fillText('1:10 / 1:1 mm', tbX + 964, tbY + 332);
+
+  ctx.fillStyle = theme.textSub;
+  ctx.font = '600 18px "JetBrains Mono", monospace';
+  ctx.fillText('SHEET', tbX + 1234, tbY + 280);
+  ctx.fillStyle = theme.textMain;
+  ctx.font = '700 26px "JetBrains Mono", monospace';
+  ctx.fillText('A-602 V2', tbX + 1234, tbY + 332);
+
+  ctx.restore();
+}
+
+/**
+ * ============================================================================
+ * 4. INTERACTIVE 3D SOLID VIEWPORT (THREE.JS WEBGL)
+ * ============================================================================
+ */
+let scene, camera, renderer, assemblyGroup, pivotGroupA, pivotGroupB;
+let orbitState = {
+  theta: 0.62,
+  phi: 1.08,
+  radius: 3.6,
+  target: new THREE.Vector3(0, 1.05, 0),
+  isOrbiting: false,
+  isPanning: false,
+  prevX: 0,
+  prevY: 0
+};
+
+function initThreeJS() {
+  const container = document.getElementById('threeContainer');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color('#0f172a');
+  scene.fog = new THREE.Fog('#0f172a', 7, 18);
+
+  camera = new THREE.PerspectiveCamera(42, container.clientWidth / Math.max(1, container.clientHeight), 0.05, 50);
+  updateOrbitCamera();
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+
+  const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.85);
+  hemiLight.position.set(0, 5, 0);
+  scene.add(hemiLight);
+
+  const dirLightA = new THREE.DirectionalLight(0xffffff, 0.85);
+  dirLightA.position.set(3.2, 4.8, 3.8);
+  dirLightA.castShadow = true;
+  dirLightA.shadow.mapSize.width = 1024;
+  dirLightA.shadow.mapSize.height = 1024;
+  scene.add(dirLightA);
+
+  const dirLightB = new THREE.DirectionalLight(0xbae6fd, 0.45);
+  dirLightB.position.set(-3.0, 3.5, -3.5);
+  scene.add(dirLightB);
+
+  const grid = new THREE.GridHelper(8, 32, 0x334155, 0x1e293b);
+  grid.position.y = -0.002;
+  scene.add(grid);
+
+  assemblyGroup = new THREE.Group();
+  scene.add(assemblyGroup);
+
+  setupThreeControls(renderer.domElement);
+  rebuild3DAssembly();
+  animate3DLoop();
+}
+
+function updateOrbitCamera() {
+  if (!camera) return;
+  const sinPhi = Math.sin(orbitState.phi);
+  camera.position.set(
+    orbitState.target.x + orbitState.radius * sinPhi * Math.sin(orbitState.theta),
+    orbitState.target.y + orbitState.radius * Math.cos(orbitState.phi),
+    orbitState.target.z + orbitState.radius * sinPhi * Math.cos(orbitState.theta)
+  );
+  camera.lookAt(orbitState.target);
+}
+
+function setCameraPreset(preset) {
+  if (preset === 'iso') {
+    orbitState.theta = 0.62;
+    orbitState.phi = 1.08;
+    orbitState.radius = 3.6;
+    orbitState.target.set(0, 1.05, 0);
+  } else if (preset === 'top') {
+    orbitState.theta = 0.001;
+    orbitState.phi = 0.08;
+    orbitState.radius = 3.4;
+    orbitState.target.set(0, 0.5, 0);
+  } else if (preset === 'unitA') {
+    orbitState.theta = 0.12;
+    orbitState.phi = 1.38;
+    orbitState.radius = 3.1;
+    orbitState.target.set(0, 1.05, 0);
+  } else if (preset === 'unitB') {
+    orbitState.theta = Math.PI + 0.12;
+    orbitState.phi = 1.38;
+    orbitState.radius = 3.1;
+    orbitState.target.set(0, 1.05, 0);
+  }
+  updateOrbitCamera();
+}
+
+function setupThreeControls(dom) {
+  dom.addEventListener('contextmenu', e => e.preventDefault());
+
+  dom.addEventListener('mousedown', e => {
+    if (e.button === 0) orbitState.isOrbiting = true;
+    if (e.button === 2 || e.button === 1) orbitState.isPanning = true;
+    orbitState.prevX = e.clientX;
+    orbitState.prevY = e.clientY;
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (!orbitState.isOrbiting && !orbitState.isPanning) return;
+    const dx = e.clientX - orbitState.prevX;
+    const dy = e.clientY - orbitState.prevY;
+    orbitState.prevX = e.clientX;
+    orbitState.prevY = e.clientY;
+
+    if (orbitState.isOrbiting) {
+      orbitState.theta -= dx * 0.0075;
+      orbitState.phi = Math.max(0.06, Math.min(Math.PI * 0.49, orbitState.phi - dy * 0.0075));
+      updateOrbitCamera();
+    } else if (orbitState.isPanning) {
+      const panSpeed = orbitState.radius * 0.0014;
+      orbitState.target.x -= dx * panSpeed * Math.cos(orbitState.theta);
+      orbitState.target.z += dx * panSpeed * Math.sin(orbitState.theta);
+      orbitState.target.y += dy * panSpeed;
+      updateOrbitCamera();
+    }
+  });
+
+  window.addEventListener('mouseup', () => {
+    orbitState.isOrbiting = false;
+    orbitState.isPanning = false;
+  });
+
+  dom.addEventListener('wheel', e => {
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 1.1 : 0.9;
+    orbitState.radius = Math.max(1.1, Math.min(9.0, orbitState.radius * factor));
+    updateOrbitCamera();
+  }, { passive: false });
+
+  let touch3DPrev = null;
+  dom.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) {
+      touch3DPrev = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+  }, { passive: true });
+  dom.addEventListener('touchmove', e => {
+    if (e.touches.length === 1 && touch3DPrev) {
+      const dx = e.touches[0].clientX - touch3DPrev.x;
+      const dy = e.touches[0].clientY - touch3DPrev.y;
+      touch3DPrev = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      orbitState.theta -= dx * 0.009;
+      orbitState.phi = Math.max(0.08, Math.min(Math.PI * 0.49, orbitState.phi - dy * 0.009));
+      updateOrbitCamera();
+    }
+  }, { passive: true });
+}
+
+function createProceduralWoodTexture(baseHex, grainHex) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = baseHex;
+  g.fillRect(0, 0, c.width, c.height);
+
+  g.strokeStyle = grainHex;
+  g.globalAlpha = 0.22;
+  for (let i = 0; i < 90; i++) {
+    const x = Math.random() * c.width;
+    g.lineWidth = 1 + Math.random() * 2.5;
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.bezierCurveTo(
+      x + (Math.random() - 0.5) * 14, c.height * 0.33,
+      x + (Math.random() - 0.5) * 14, c.height * 0.66,
+      x + (Math.random() - 0.5) * 8, c.height
+    );
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function createFloorLabelTexture(text, subtext, accentHex) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  g.fillStyle = accentHex;
+  g.font = 'bold 42px "JetBrains Mono", monospace';
+  g.textAlign = 'center';
+  g.fillText(text, 256, 54);
+  g.fillStyle = '#94a3b8';
+  g.font = '500 24px "Inter", sans-serif';
+  g.fillText(subtext, 256, 94);
+  const tex = new THREE.CanvasTexture(c);
+  return tex;
+}
+
+function getFinishMaterials(preset) {
+  if (preset === 'oak') {
+    const tex = createProceduralWoodTexture('#b88655', '#6e4723');
+    return {
+      leaf: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.05 }),
+      frame: new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.45, metalness: 0.1 }),
+      hardware: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.85 })
+    };
+  }
+  if (preset === 'walnut') {
+    const tex = createProceduralWoodTexture('#5c3a24', '#2b180c');
+    return {
+      leaf: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.06 }),
+      frame: new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.42, metalness: 0.1 }),
+      hardware: new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.85 })
+    };
+  }
+  if (preset === 'charcoal') {
+    return {
+      leaf: new THREE.MeshStandardMaterial({ color: 0x27303f, roughness: 0.48, metalness: 0.25 }),
+      frame: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.35, metalness: 0.8 }),
+      hardware: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.22, metalness: 0.9 })
+    };
+  }
+  return {
+    leaf: new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.62, metalness: 0.04 }),
+    frame: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, metalness: 0.15 }),
+    hardware: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.88 })
+  };
+}
+
+function toggleWallCutaway() {
+  state.params.wallCutaway = !state.params.wallCutaway;
+  document.getElementById('btnWallCutaway').textContent = `Wall Cutaway: ${state.params.wallCutaway ? 'ON' : 'OFF'}`;
+  rebuild3DAssembly();
+}
+
+/**
+ * Reconstructs the 3D communicating door assembly from exact 1:1 mm geometry (scaled 0.001 -> meters)
+ */
+function rebuild3DAssembly() {
+  if (!assemblyGroup) return;
+
+  while (assemblyGroup.children.length > 0) {
+    assemblyGroup.remove(assemblyGroup.children[0]);
+  }
+
+  const p = state.params;
+  const g = computeGeometry(p);
+  const S = 0.001; // mm to meters
+  const mats = getFinishMaterials(p.finishPreset);
+
+  const wallMat = new THREE.MeshStandardMaterial({
+    color: 0x475569,
+    roughness: 0.85,
+    metalness: 0.05,
+    transparent: p.wallCutaway,
+    opacity: p.wallCutaway ? 0.52 : 1.0
+  });
+
+  // 1. Floor Slabs for Unit A (+Z) and Unit B (-Z)
+  const floorA = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 0.04, 1.35),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 })
+  );
+  floorA.position.set(0, -0.02, 0.675 + g.halfWall * S);
+  floorA.receiveShadow = true;
+  assemblyGroup.add(floorA);
+
+  const floorB = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 0.04, 1.35),
+    new THREE.MeshStandardMaterial({ color: 0x172033, roughness: 0.8 })
+  );
+  floorB.position.set(0, -0.02, -(0.675 + g.halfWall * S));
+  floorB.receiveShadow = true;
+  assemblyGroup.add(floorB);
+
+  // Floor Room Signs ("UNIT A" / "UNIT B")
+  const labelAMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.1, 0.275),
+    new THREE.MeshBasicMaterial({ map: createFloorLabelTexture('UNIT A', 'DOOR TYPE 21 — ROOM A', '#38bdf8'), transparent: true })
+  );
+  labelAMesh.rotation.x = -Math.PI / 2;
+  labelAMesh.position.set(0, 0.003, g.halfWall * S + 0.72);
+  assemblyGroup.add(labelAMesh);
+
+  const labelBMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.1, 0.275),
+    new THREE.MeshBasicMaterial({ map: createFloorLabelTexture('UNIT B', 'DOOR TYPE 21 — ROOM B', '#fbbf24'), transparent: true })
+  );
+  labelBMesh.rotation.x = -Math.PI / 2;
+  labelBMesh.rotation.z = Math.PI;
+  labelBMesh.position.set(0, 0.003, -(g.halfWall * S + 0.72));
+  assemblyGroup.add(labelBMesh);
+
+  // 2. Partition Wall Segments (Left Pier, Right Pier, Header Lintel)
+  const wallH = (g.roughH + p.frameFace + 280) * S;
+  const pierW = 0.65;
+  const wallD = g.effectiveWallDepth * S;
+  const roughHalfW = (g.roughW / 2) * S;
+
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(pierW, wallH, wallD), wallMat);
+  leftWall.position.set(-(roughHalfW + pierW / 2), wallH / 2, 0);
+  leftWall.receiveShadow = true;
+  assemblyGroup.add(leftWall);
+
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(pierW, wallH, wallD), wallMat);
+  rightWall.position.set(+(roughHalfW + pierW / 2), wallH / 2, 0);
+  rightWall.receiveShadow = true;
+  assemblyGroup.add(rightWall);
+
+  const lintelBottomY = g.roughH * S;
+  const lintelH = Math.max(0.08, wallH - lintelBottomY);
+  const lintelWall = new THREE.Mesh(new THREE.BoxGeometry(g.roughW * S, lintelH, wallD), wallMat);
+  lintelWall.position.set(0, lintelBottomY + lintelH / 2, 0);
+  assemblyGroup.add(lintelWall);
+
+  // 3. Double-Rabbeted Hardwood Frame + 88x18 Primed MDF Architrave
+  build3DSteelFrame(assemblyGroup, g, p, S, mats.frame);
+
+  // 4. Unit A Door Leaf + Hinges + Lever & Thumb Turn Lock Hardware (Hinged Right = -1)
+  pivotGroupA = new THREE.Group();
+  pivotGroupA.position.set(g.hingeAX * S, g.undercut * S, g.hingeAZ * S);
+  const leafMeshA = create3DDoorLeafWithHardware(g, S, mats, -1, +1);
+  pivotGroupA.add(leafMeshA);
+  assemblyGroup.add(pivotGroupA);
+
+  // 5. Unit B Door Leaf + Hinges + Lever & Thumb Turn Lock Hardware
+  pivotGroupB = new THREE.Group();
+  pivotGroupB.position.set(g.hingeBX * S, g.undercut * S, g.hingeBZ * S);
+  const dirXB = g.isSameSideHinge ? -1 : +1;
+  const leafMeshB = create3DDoorLeafWithHardware(g, S, mats, dirXB, -1);
+  pivotGroupB.add(leafMeshB);
+  assemblyGroup.add(pivotGroupB);
+
+  update3DDoorAngles();
+}
+
+function build3DSteelFrame(parent, g, p, S, frameMat) {
+  const frameH = g.frameOuterH * S;
+  const trimH = (g.frameOuterH + p.frameFace) * S;
+  const trimTotalW = (g.frameOuterW + p.frameFace * 2) * S;
+  const casingZOffset = (g.halfWall + g.casingReturn / 2) * S;
+  const casingThick = g.casingReturn * S;
+
+  // Center Acoustic/Fire Stop (Left, Right, Header)
+  const stopW = g.stopWidth * S;
+  const stopProj = g.jambDepth * S;
+  const leftStop = new THREE.Mesh(new THREE.BoxGeometry(stopProj, g.clearH * S, stopW), frameMat);
+  leftStop.position.set(-(g.clearW / 2 + g.jambDepth / 2) * S, (g.clearH / 2) * S, 0);
+  parent.add(leftStop);
+
+  const rightStop = new THREE.Mesh(new THREE.BoxGeometry(stopProj, g.clearH * S, stopW), frameMat);
+  rightStop.position.set(+(g.clearW / 2 + g.jambDepth / 2) * S, (g.clearH / 2) * S, 0);
+  parent.add(rightStop);
+
+  const headStop = new THREE.Mesh(new THREE.BoxGeometry(g.frameOuterW * S, g.headDepth * S, stopW), frameMat);
+  headStop.position.set(0, (g.clearH + g.headDepth / 2) * S, 0);
+  parent.add(headStop);
+
+  // Hardwood Jamb & Head Lining spanning full wall depth
+  const liningThick = 0.014;
+  const throatLeft = new THREE.Mesh(new THREE.BoxGeometry(liningThick, frameH, g.effectiveWallDepth * S), frameMat);
+  throatLeft.position.set(-(g.frameOuterW / 2 - liningThick / 2) * S, frameH / 2, 0);
+  parent.add(throatLeft);
+
+  const throatRight = new THREE.Mesh(new THREE.BoxGeometry(liningThick, frameH, g.effectiveWallDepth * S), frameMat);
+  throatRight.position.set(+(g.frameOuterW / 2 - liningThick / 2) * S, frameH / 2, 0);
+  parent.add(throatRight);
+
+  const throatHead = new THREE.Mesh(new THREE.BoxGeometry(g.frameOuterW * S, liningThick, g.effectiveWallDepth * S), frameMat);
+  throatHead.position.set(0, frameH - liningThick / 2, 0);
+  parent.add(throatHead);
+
+  // 88x18 Primed MDF Architrave Face Trims (Unit A +Z and Unit B -Z)
+  const faceW = p.frameFace * S;
+  [-1, +1].forEach(zSign => {
+    const zPos = zSign * casingZOffset;
+    const leftTrim = new THREE.Mesh(new THREE.BoxGeometry(faceW, trimH, casingThick), frameMat);
+    leftTrim.position.set(-(g.frameOuterW / 2 + p.frameFace / 2) * S, trimH / 2, zPos);
+    parent.add(leftTrim);
+
+    const rightTrim = new THREE.Mesh(new THREE.BoxGeometry(faceW, trimH, casingThick), frameMat);
+    rightTrim.position.set(+(g.frameOuterW / 2 + p.frameFace / 2) * S, trimH / 2, zPos);
+    parent.add(rightTrim);
+
+    const headTrim = new THREE.Mesh(new THREE.BoxGeometry(trimTotalW, faceW, casingThick), frameMat);
+    headTrim.position.set(0, trimH - faceW / 2, zPos);
+    parent.add(headTrim);
+  });
+}
+
+function create3DDoorLeafWithHardware(g, S, mats, dirX, sideZSign) {
+  const group = new THREE.Group();
+  const w = g.leafW * S;
+  const h = g.leafH * S;
+  const t = g.leafT * S;
+
+  // Solid Core Door Slab positioned from pivot edge (x = 0 to dirX * w)
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), mats.leaf);
+  slab.position.set(dirX * (w / 2), h / 2, 0);
+  slab.castShadow = true;
+  slab.receiveShadow = true;
+  group.add(slab);
+
+  // 3 No. Hinges at x = 0
+  [0.25, h * 0.5, h - 0.25].forEach(hy => {
+    const knuckle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.1, 14), mats.hardware);
+    knuckle.position.set(0, hy, sideZSign * (t * 0.35));
+    group.add(knuckle);
+  });
+
+  // Lever Handle & Thumb Turn Lock (Room Side Only per schedule)
+  const lockX = dirX * (w - 0.115);
+  const handleY = 1.02 - g.undercut * S;
+  const thumbturnY = 1.135 - g.undercut * S;
+
+  const zFace = sideZSign;
+  const zSurf = zFace * (t / 2 + 0.004);
+
+  const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.008, 20), mats.hardware);
+  rose.rotation.x = Math.PI / 2;
+  rose.position.set(lockX, handleY, zSurf);
+  group.add(rose);
+
+  const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.032, 12), mats.hardware);
+  spindle.rotation.x = Math.PI / 2;
+  spindle.position.set(lockX, handleY, zSurf + zFace * 0.016);
+  group.add(spindle);
+
+  const lever = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.016, 0.012), mats.hardware);
+  lever.position.set(lockX - dirX * 0.055, handleY, zSurf + zFace * 0.032);
+  group.add(lever);
+
+  // Thumb turn lock rose & turnbar
+  const dbRose = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.008, 20), mats.hardware);
+  dbRose.rotation.x = Math.PI / 2;
+  dbRose.position.set(lockX, thumbturnY, zSurf);
+  group.add(dbRose);
+
+  const turnBar = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.008, 0.018), mats.hardware);
+  turnBar.position.set(lockX, thumbturnY, zSurf + zFace * 0.01);
+  group.add(turnBar);
+
+  return group;
+}
+
+function update3DDoorAngles() {
+  if (!pivotGroupA || !pivotGroupB) return;
+  const g = computeGeometry(state.params);
+  // Unit A is right-hinged (-1) and swings into +Z -> Three.js rotation.y = +swingRadA
+  pivotGroupA.rotation.y = +g.swingRadA;
+  // Unit B swings into -Z:
+  // If 1B (right-hinged, dirX = -1), swings into -Z -> rotation.y = -swingRadB
+  // If 1C (left-hinged, dirX = +1), swings into -Z -> rotation.y = +swingRadB
+  pivotGroupB.rotation.y = g.isSameSideHinge ? -g.swingRadB : +g.swingRadB;
+}
+
+function onThreeResize() {
+  const container = document.getElementById('threeContainer');
+  if (!renderer || !camera || !container || container.clientWidth === 0) return;
+  camera.aspect = container.clientWidth / container.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(container.clientWidth, container.clientHeight);
+}
+
+function animate3DLoop() {
+  requestAnimationFrame(animate3DLoop);
+
+  if (state.animating) {
+    state.animPhase += 0.024;
+    const wave = (Math.sin(state.animPhase) + 1) * 0.5;
+    const angle = Math.round(wave * 88);
+    state.params.swingAngleA = angle;
+    state.params.swingAngleB = angle;
+    syncInspectorUI();
+    draw2DSheet();
+    update3DDoorAngles();
+  }
+
+  if (renderer && scene && camera) {
+    renderer.render(scene, camera);
+  }
+}
+
+function toggleSwingAnimation() {
+  state.animating = !state.animating;
+  updateAnimButtonUI();
+}
+
+function updateAnimButtonUI() {
+  const btn = document.getElementById('btnAnimateSwing');
+  const label = document.getElementById('animLabel');
+  if (state.animating) {
+    btn.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 text-amber-300 border border-amber-400/50 text-xs font-medium transition';
+    label.textContent = 'Stop Swing';
+  } else {
+    btn.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-medium transition';
+    label.textContent = 'Animate Swing';
+  }
+}
+
+/**
+ * ============================================================================
+ * 5. TRUE 1:1 MILLIMETER AUTOCAD DXF GENERATOR & PNG / PRINT EXPORTS
+ * ============================================================================
+ */
+function exportDXF() {
+  const p = state.params;
+  const g = computeGeometry(p);
+  const dxf = [];
+
+  const push = (code, val) => {
+    dxf.push(String(code), String(val));
+  };
+
+  push(0, 'SECTION');
+  push(2, 'HEADER');
+  push(9, '$ACADVER');
+  push(1, 'AC1009');
+  push(9, '$INSUNITS');
+  push(70, 4); // 4 = Millimeters
+  push(0, 'ENDSEC');
+
+  const layers = [
+    { name: 'A-WALL-SECT', color: 7 },
+    { name: 'A-DOOR-FRAM', color: 4 },
+    { name: 'A-DOOR-LEAF', color: 2 },
+    { name: 'A-DOOR-SWNG', color: 3 },
+    { name: 'A-ANNO-DIMS', color: 5 },
+    { name: 'A-ANNO-TEXT', color: 7 }
+  ];
+
+  push(0, 'SECTION');
+  push(2, 'TABLES');
+  push(0, 'TABLE');
+  push(2, 'LAYER');
+  push(70, layers.length);
+  layers.forEach(l => {
+    push(0, 'LAYER');
+    push(2, l.name);
+    push(70, 0);
+    push(62, l.color);
+    push(6, 'CONTINUOUS');
+  });
+  push(0, 'ENDTAB');
+  push(0, 'ENDSEC');
+
+  push(0, 'SECTION');
+  push(2, 'ENTITIES');
+
+  const addLine = (layer, x1, y1, x2, y2) => {
+    push(0, 'LINE');
+    push(8, layer);
+    push(10, x1.toFixed(3));
+    push(20, y1.toFixed(3));
+    push(30, '0.0');
+    push(11, x2.toFixed(3));
+    push(21, y2.toFixed(3));
+    push(31, '0.0');
+  };
+
+  const addRect = (layer, x, y, w, h) => {
+    addLine(layer, x, y, x + w, y);
+    addLine(layer, x + w, y, x + w, y + h);
+    addLine(layer, x + w, y + h, x, y + h);
+    addLine(layer, x, y + h, x, y);
+  };
+
+  const addArc = (layer, cx, cy, r, startDeg, endDeg) => {
+    push(0, 'ARC');
+    push(8, layer);
+    push(10, cx.toFixed(3));
+    push(20, cy.toFixed(3));
+    push(30, '0.0');
+    push(40, r.toFixed(3));
+    push(50, startDeg.toFixed(2));
+    push(51, endDeg.toFixed(2));
+  };
+
+  const addText = (layer, x, y, height, text) => {
+    push(0, 'TEXT');
+    push(8, layer);
+    push(10, x.toFixed(3));
+    push(20, y.toFixed(3));
+    push(30, '0.0');
+    push(40, height.toFixed(2));
+    push(1, text);
+  };
+
+  // --- 1. DOOR TYPE 21 FRONT ELEVATION AT ORIGIN (0, 0 = Center, FFL) ---
+  const leftRough = -g.roughW / 2;
+  const leftClear = -g.clearW / 2;
+  const rightClear = g.clearW / 2;
+  const leafX = leftClear + g.perimeterGap;
+
+  addText('A-ANNO-TEXT', leftRough, g.roughH + 140, 32, `DOOR TYPE 21 (INTERCONNECTING DOORS - 2No. LEAF) — ${p.structuralWidth}x${p.structuralHeight}`);
+  addRect('A-DOOR-FRAM', leftRough, 0, g.roughW, g.roughH);
+  addRect('A-DOOR-FRAM', leftClear, 0, g.clearW, g.clearH);
+  addRect('A-DOOR-LEAF', leafX, g.undercut, g.leafW, g.leafH);
+
+  // Swing lines (> pointing right hinge jamb)
+  addLine('A-DOOR-SWNG', leafX, g.undercut + g.leafH, leafX + g.leafW, g.undercut + g.leafH / 2);
+  addLine('A-DOOR-SWNG', leafX + g.leafW, g.undercut + g.leafH / 2, leafX, g.undercut);
+
+  // Dimension Annotations
+  addText('A-ANNO-DIMS', -250, g.roughH + 65, 22, `${p.structuralWidth} STRUCTURAL OPENING WIDTH`);
+  addText('A-ANNO-DIMS', -180, g.undercut + g.leafH - 135, 22, `${p.leafWidth} DOOR LEAF WIDTH`);
+  addText('A-ANNO-DIMS', rightClear + 120, g.roughH / 2, 22, `${p.structuralHeight} STRUCTURAL OPENING HEIGHT`);
+
+  // --- 2. HORIZONTAL PLAN SECTION OFFSET TO X = +2400 mm ---
+  const pX = 2400;
+  const pY = 1050;
+  addText('A-ANNO-TEXT', pX - 600, pY + 550, 32, `VIEW B: PLAN SECTION DETAIL ${p.handingMode} (1:1 MM)`);
+  addRect('A-WALL-SECT', pX - g.roughW / 2 - 400, pY - g.halfWall, 400, g.effectiveWallDepth);
+  addRect('A-WALL-SECT', pX + g.roughW / 2, pY - g.halfWall, 400, g.effectiveWallDepth);
+
+  addRect('A-DOOR-FRAM', pX - g.frameOuterW / 2, pY - g.halfStop, g.jambDepth, g.stopWidth);
+  addRect('A-DOOR-FRAM', pX + g.clearW / 2, pY - g.halfStop, g.jambDepth, g.stopWidth);
+
+  // Unit A Leaf (Right-hinged, swings -Y in CAD coords)
+  const hAX = pX + g.hingeAX;
+  const hAY = pY - g.hingeAZ;
+  const radA = ((180 + p.swingAngleA) * Math.PI) / 180;
+  const cosA = Math.cos(radA), sinA = Math.sin(radA);
+  const ptsA = [
+    [0, -g.leafT / 2],
+    [g.leafW, -g.leafT / 2],
+    [g.leafW, g.leafT / 2],
+    [0, g.leafT / 2]
+  ].map(([lx, ly]) => [hAX + lx * cosA - ly * sinA, hAY + lx * sinA + ly * cosA]);
+  for (let i = 0; i < 4; i++) {
+    addLine('A-DOOR-LEAF', ptsA[i][0], ptsA[i][1], ptsA[(i + 1) % 4][0], ptsA[(i + 1) % 4][1]);
+  }
+  addArc('A-DOOR-SWNG', hAX, hAY, g.leafW, 180, 270);
+
+  // Unit B Leaf (Swings +Y in CAD coords)
+  const hBX = pX + g.hingeBX;
+  const hBY = pY - g.hingeBZ;
+  if (g.isSameSideHinge) {
+    const radB = ((180 - p.swingAngleB) * Math.PI) / 180;
+    const cosB = Math.cos(radB), sinB = Math.sin(radB);
+    const ptsB = [
+      [0, -g.leafT / 2],
+      [g.leafW, -g.leafT / 2],
+      [g.leafW, g.leafT / 2],
+      [0, g.leafT / 2]
+    ].map(([lx, ly]) => [hBX + lx * cosB - ly * sinB, hBY + lx * sinB + ly * cosB]);
+    for (let i = 0; i < 4; i++) {
+      addLine('A-DOOR-LEAF', ptsB[i][0], ptsB[i][1], ptsB[(i + 1) % 4][0], ptsB[(i + 1) % 4][1]);
+    }
+    addArc('A-DOOR-SWNG', hBX, hBY, g.leafW, 90, 180);
+  } else {
+    const radB = (p.swingAngleB * Math.PI) / 180;
+    const cosB = Math.cos(radB), sinB = Math.sin(radB);
+    const ptsB = [
+      [0, -g.leafT / 2],
+      [g.leafW, -g.leafT / 2],
+      [g.leafW, g.leafT / 2],
+      [0, g.leafT / 2]
+    ].map(([lx, ly]) => [hBX + lx * cosB - ly * sinB, hBY + lx * sinB + ly * cosB]);
+    for (let i = 0; i < 4; i++) {
+      addLine('A-DOOR-LEAF', ptsB[i][0], ptsB[i][1], ptsB[(i + 1) % 4][0], ptsB[(i + 1) % 4][1]);
+    }
+    addArc('A-DOOR-SWNG', hBX, hBY, g.leafW, 0, 90);
+  }
+
+  push(0, 'ENDSEC');
+  push(0, 'EOF');
+
+  const blob = new Blob([dxf.join('\n')], { type: 'application/dxf' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `DOOR_TYPE_21_${p.structuralWidth}x${p.structuralHeight}_Leaf_${p.leafWidth}x${p.leafHeight}_1to1mm.dxf`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast(`Exported 1:1 mm AutoCAD DXF (DOOR TYPE 21)`);
+}
+
+function exportPNG() {
+  const link = document.createElement('a');
+  link.download = `DOOR_TYPE_21_CAD_Sheet_V2_${state.params.handingMode}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  showToast('Saved PNG Architectural Sheet (V2)');
+}
+
+function printSheet() {
+  resetView2D();
+  setTimeout(() => {
+    window.print();
+  }, 100);
+}
+
+/**
+ * ============================================================================
+ * 6. BOOTSTRAP APPLICATION ON WINDOW LOAD
+ * ============================================================================
+ */
+window.addEventListener('resize', () => {
+  resize2DCanvas();
+  onThreeResize();
+});
+
+window.onload = function () {
+  buildInspectorUI();
+  syncInspectorUI();
+  resize2DCanvas();
+  initThreeJS();
+};
+</script>
+</body>
+</html>
